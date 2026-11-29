@@ -6,6 +6,7 @@
 //    une seule requête (aucune relance), toujours connecté, aucun « serveur injoignable » ;
 //  - interface d'origine, suggestion : quantité refusée → « Quantité non enregistrée sur le serveur : <message> »
 //    (jamais « erreur inconnue »).
+//  - 3.18.2 (demande 73) : ces deux parcours aussi avec `msgAppli` présent (affiché à la place de `msg`) et vide (`msg`).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prestige_app/donnees/horloge_serveur.dart';
@@ -33,7 +34,13 @@ final serveur = FauxServeurPrestige();
 const msg = 'Opération refusée : l\'heure du serveur est fausse. Faites « Mettre à jour » ou appelez '
     'l\'administrateur pour remettre l\'heure dans Windows.';
 
+/// 3.18.2 — Demande 73 (serveur du 29/10) : message destiné aux applications, affiché à la place de `msg`.
+const msgAppli = 'Opération refusée : l\'heure du serveur Prestige est fausse. Demandez à l\'administrateur de la remettre à l\'heure.';
+
 ReponseFausse refus423() => ReponseFausse.json({'success': false, 'horlogeBloquee': true, 'msg': msg}, statut: 423);
+
+ReponseFausse refus423Appli(String? appli) =>
+    ReponseFausse.json({'success': false, 'horlogeBloquee': true, 'msg': msg, 'msgAppli': appli}, statut: 423);
 
 Finder cle(String k) => find.byKey(Key(k));
 final bandeau = cle('bandeau_horloge_serveur');
@@ -107,43 +114,53 @@ void main() {
     });
   }
 
-  testWidgets('nouvelle interface — Pointage BL refusé (423) : « Non enregistré : <message> », la pièce revient, une requête', (tester) async {
-    telephone(tester);
-    preparerNouvelle(serveur, p: Presentation.tableauDeBord);
-    serveur.quand('/pointage-bl/pointer/BL/BL-TEST-3', refus423(), methode: 'PUT');
-    await jusquAccueilNouveau(tester);
-    await ouvrirDepuisA(tester, 'Pointage BL');
-    await toucher(tester, cle('pointage_grossiste'), defilement: cle('defilement_pointage'));
-    await toucher(tester, find.text('GROSSISTE FICTIF').last);
-    await attendreWidget(tester, cle('pointage_total'));
-    await toucher(tester, cle('pointer_BL:BL-TEST-3'), defilement: cle('defilement_pointage'));
-    await attendreWidget(tester, find.text('Non enregistré : $msg'));
-    await stabiliser(tester, tours: 20);
-    expect(find.descendant(of: cle('pointer_BL:BL-TEST-3'), matching: find.text('Pointer')), findsOneWidget, reason: 'la pièce revient');
-    expect(serveur.recues('/pointage-bl/pointer/BL/BL-TEST-3'), hasLength(1), reason: 'aucune relance');
-    expect(find.textContaining('injoignable'), findsNothing);
-    expect(find.byType(LoginScreen), findsNothing, reason: 'toujours connecté');
-    expect(find.byType(AccueilNouveau), findsNothing);
-    await terminer(tester);
-  });
+  // 3.18.2 — Demande 73 : sans msgAppli (comme en 3.18.1), msgAppli présent → affiché, msgAppli vide → msg.
+  for (final (cas, refus, msg) in [
+    ('', refus423, msg),
+    (' — demande 73, msgAppli présent', () => refus423Appli(msgAppli), msgAppli),
+    (' — demande 73, msgAppli vide', () => refus423Appli(''), msg),
+  ]) {
+    testWidgets('nouvelle interface — Pointage BL refusé (423)$cas : « Non enregistré : <message> », la pièce revient, une requête',
+        (tester) async {
+      telephone(tester);
+      preparerNouvelle(serveur, p: Presentation.tableauDeBord);
+      serveur.quand('/pointage-bl/pointer/BL/BL-TEST-3', refus(), methode: 'PUT');
+      await jusquAccueilNouveau(tester);
+      await ouvrirDepuisA(tester, 'Pointage BL');
+      await toucher(tester, cle('pointage_grossiste'), defilement: cle('defilement_pointage'));
+      await toucher(tester, find.text('GROSSISTE FICTIF').last);
+      await attendreWidget(tester, cle('pointage_total'));
+      await toucher(tester, cle('pointer_BL:BL-TEST-3'), defilement: cle('defilement_pointage'));
+      await attendreWidget(tester, find.text('Non enregistré : $msg'));
+      await stabiliser(tester, tours: 20);
+      expect(find.descendant(of: cle('pointer_BL:BL-TEST-3'), matching: find.text('Pointer')), findsOneWidget, reason: 'la pièce revient');
+      expect(serveur.recues('/pointage-bl/pointer/BL/BL-TEST-3'), hasLength(1), reason: 'aucune relance');
+      expect(find.textContaining('injoignable'), findsNothing);
+      if (msg == msgAppli) expect(find.textContaining('Mettre à jour'), findsNothing, reason: 'msgAppli à la place de msg');
+      expect(find.byType(LoginScreen), findsNothing, reason: 'toujours connecté');
+      expect(find.byType(AccueilNouveau), findsNothing);
+      await terminer(tester);
+    });
 
-  testWidgets('interface d\'origine — suggestion : quantité refusée (423) → « Quantité non enregistrée sur le serveur : <message> »',
-      (tester) async {
-    telephone(tester);
-    preparerTelephone(serveur);
-    donneesLot2(serveur);
-    serveur
-      ..controlerSession = false
-      ..quand(AppConstants.suggestionUpdateQteEndpoint, refus423(), methode: 'POST');
-    final s = Suggestion.fromJson(Map<String, dynamic>.from((DonneesLot2.suggestions()['data'] as List).first as Map));
-    await monterAvecProviders(tester, ecran: SuggestionDetailScreen(suggestion: s));
-    await attendreWidget(tester, find.text(DonneesFictives.libelleArticle1));
-    final champ = find.byType(TextFormField).first;
-    await tester.enterText(champ, '7');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await attendreWidget(tester, find.text('Quantité non enregistrée sur le serveur : $msg'));
-    expect(find.textContaining('erreur inconnue'), findsNothing);
-    expect(serveur.recues(AppConstants.suggestionUpdateQteEndpoint, methode: 'POST'), hasLength(1));
-    await terminer(tester);
-  });
+    testWidgets('interface d\'origine — suggestion : quantité refusée (423)$cas → « Quantité non enregistrée sur le serveur : <message> »',
+        (tester) async {
+      telephone(tester);
+      preparerTelephone(serveur);
+      donneesLot2(serveur);
+      serveur
+        ..controlerSession = false
+        ..quand(AppConstants.suggestionUpdateQteEndpoint, refus(), methode: 'POST');
+      final s = Suggestion.fromJson(Map<String, dynamic>.from((DonneesLot2.suggestions()['data'] as List).first as Map));
+      await monterAvecProviders(tester, ecran: SuggestionDetailScreen(suggestion: s));
+      await attendreWidget(tester, find.text(DonneesFictives.libelleArticle1));
+      final champ = find.byType(TextFormField).first;
+      await tester.enterText(champ, '7');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await attendreWidget(tester, find.text('Quantité non enregistrée sur le serveur : $msg'));
+      expect(find.textContaining('erreur inconnue'), findsNothing);
+      expect(serveur.recues(AppConstants.suggestionUpdateQteEndpoint, methode: 'POST'), hasLength(1));
+      if (msg == msgAppli) expect(find.textContaining('Mettre à jour'), findsNothing, reason: 'msgAppli à la place de msg');
+      await terminer(tester);
+    });
+  }
 }

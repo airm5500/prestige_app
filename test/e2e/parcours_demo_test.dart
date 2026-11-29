@@ -95,7 +95,11 @@ void main() {
     expect(find.text(ModeDemo.libelleQuitter), findsOneWidget);
     expect(find.textContaining('DÉMONSTRATION'), findsWidgets);
     expect(find.textContaining(RegExp(r'1\s245\s300')), findsWidgets, reason: 'chiffres du jour fictifs');
-    expect(find.text('24/11/2026'), findsWidgets, reason: 'date du jour (horloge de la démonstration)');
+    // Date du jour du téléphone (en-tête de l'accueil, `DateTime.now()`) ; les données fictives suivent l'horloge de la
+    // démonstration. Avant 3.18.2, '24/11/2026' en dur : vrai seulement le 24/11/2026 (jour où le test a été écrit).
+    final jour = DateTime.now();
+    String deux(int n) => n.toString().padLeft(2, '0');
+    expect(find.text('${deux(jour.day)}/${deux(jour.month)}/${jour.year}'), findsWidgets, reason: 'date du jour');
 
     // Chaque rubrique : tous les menus du profil responsable.
     final problemes = <String>[];

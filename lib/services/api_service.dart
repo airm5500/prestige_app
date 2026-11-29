@@ -608,10 +608,14 @@ class ApiService {
   }
 
   /// 3.18.1 — Message d'un refus 423 : `msg` (ou `message`) du corps JSON, tel quel ; sinon message par défaut.
+  /// 3.18.2 (demande 73, serveur du 29/10) : `msgAppli` (message destiné aux applications ; `msg` parle du bouton
+  /// « Mettre à jour », qui n'existe que sur le web) s'il est présent et non vide, sinon `msg` comme avant.
   static String messageHorloge(http.Response response) {
     try {
       final d = jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
       if (d is Map) {
+        final appli = '${d['msgAppli'] ?? ''}'.trim();
+        if (appli.isNotEmpty) return appli;
         final m = '${d['msg'] ?? d['message'] ?? ''}'.trim();
         if (m.isNotEmpty) return m;
       }

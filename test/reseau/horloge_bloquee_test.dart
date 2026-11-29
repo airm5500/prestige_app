@@ -13,8 +13,12 @@
 //  - 423 sans message lisible → « Opération refusée par le serveur (code 423). » ;
 //  - GET horloge/public : BLOQUE → message ; OK / REGULARISATION / 404 / autre / injoignable / démonstration → rien ;
 //  - journal : le code seulement, jamais le message.
+//  - 3.18.2 (demande 73) : `msgAppli` présent et non vide → affiché à la place de `msg` ; vide, blanc, null, absent → `msg`.
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:prestige_app/demo/mode_demo.dart';
 import 'package:prestige_app/donnees/horloge_serveur.dart';
 import 'package:prestige_app/donnees/recap_caisse_donnees.dart';
@@ -44,6 +48,9 @@ const msg = 'Opération refusée : l\'heure du serveur est fausse. Faites « Met
 
 ReponseFausse refus423() => ReponseFausse.json({'success': false, 'horlogeBloquee': true, 'msg': msg}, statut: 423);
 
+/// 3.18.2 — Demande 73 (serveur du 29/10, commit 936be80) : message destiné aux applications, affiché à la place de `msg`.
+const msgAppli = 'Opération refusée : l\'heure du serveur Prestige est fausse. Demandez à l\'administrateur de la remettre à l\'heure.';
+
 typedef App = ({BuildContext ctx, AuthProvider auth});
 
 Future<App> connecte(WidgetTester tester) async {
@@ -71,9 +78,11 @@ Future<(T?, Object?)> essayer<T>(WidgetTester tester, Future<T> Function() appel
 }
 
 /// Refus « heure du serveur fausse » : message tel quel, demande refusée, code 423, titre dédié.
-final Matcher estRefusHorloge = isA<ApiLoadException>()
+final Matcher estRefusHorloge = refusHorloge(msg);
+
+Matcher refusHorloge(String message) => isA<ApiLoadException>()
     .having((e) => e.horlogeBloquee, 'horlogeBloquee', isTrue)
-    .having((e) => e.message, 'message', msg)
+    .having((e) => e.message, 'message', message)
     .having((e) => e.nature, 'nature', NatureErreur.refus)
     .having((e) => e.code, 'code', 423);
 
@@ -110,18 +119,23 @@ void main() {
 
   /// Vérifie le refus d'une écriture : une requête [methode] [chemin], message tel quel, session gardée, journal sans
   /// le message ; puis l'heure est remise ([remettre]) et la même action passe.
-  Future<void> verifier(WidgetTester tester, App app, String methode, String chemin, Future<Object?> Function() action) async {
-    serveur.quand(chemin, refus423(), methode: methode);
+  /// 3.18.2 : [refus] et [attendu] pour les variantes de `msgAppli` (demande 73).
+  Future<void> verifier(WidgetTester tester, App app, String methode, String chemin, Future<Object?> Function() action,
+      {ReponseFausse? refus, String attendu = msg}) async {
+    serveur.oublierRequetes();
+    lignesJournal.clear();
+    serveur.quand(chemin, refus ?? refus423(), methode: methode);
     final (_, e) = await essayer(tester, action);
-    expect(e, estRefusHorloge, reason: '$methode $chemin');
+    expect(e, refusHorloge(attendu), reason: '$methode $chemin');
     expect(serveur.recues(chemin, methode: methode), hasLength(1), reason: '$methode $chemin : une seule requête, aucune relance');
     expect(app.auth.isLoggedIn, isTrue, reason: 'pas de retour à la connexion');
     final d = DiagnosticErreur.de(e!);
-    expect((d.titre, d.message, d.cause), (ApiLoadException.titreHorloge, msg, CauseErreur.autre));
+    expect((d.titre, d.message, d.cause), (ApiLoadException.titreHorloge, attendu, CauseErreur.autre));
     for (final mot in ['injoignable', 'inconnue', 'Erreur du serveur', 'code 423']) {
       expect(d.message, isNot(contains(mot)));
     }
     expect(lignesJournal.join('\n'), isNot(contains('heure du serveur est fausse.')), reason: 'message jamais journalisé');
+    expect(lignesJournal.join('\n'), isNot(contains('Prestige est fausse')), reason: 'msgAppli jamais journalisé');
     expect(lignesJournal.where((l) => l.contains('423')), isNotEmpty, reason: 'le code seulement');
   }
 
@@ -189,6 +203,61 @@ void main() {
       expect(e, isA<ApiLoadException>().having((x) => x.horlogeBloquee, 'horloge', isTrue).having((x) => x.message, 'message', ApiLoadException.messageHorlogeParDefaut));
       expect(app.auth.isLoggedIn, isTrue);
     });
+  });
+
+  // 3.18.2 — Demande 73 : le refus 423 porte aussi `msgAppli` (message destiné aux applications ; `msg` parle du bouton
+  // « Mettre à jour », qui n'existe que sur le web). `msgAppli` présent et non vide → affiché ; vide, blanc, null ou
+  // absent → `msg` comme en 3.18.1. Une requête par action, session gardée, journal = le code seulement.
+  group('Demande 73 : msgAppli (présent → affiché ; vide ou absent → msg)', () {
+    final variantes = <String, (Map<String, Object?>, String)>{
+      'présent': ({'success': false, 'horlogeBloquee': true, 'msg': msg, 'msgAppli': msgAppli}, msgAppli),
+      'vide': ({'success': false, 'horlogeBloquee': true, 'msg': msg, 'msgAppli': ''}, msg),
+      'blanc': ({'success': false, 'horlogeBloquee': true, 'msg': msg, 'msgAppli': '  '}, msg),
+      'null': ({'success': false, 'horlogeBloquee': true, 'msg': msg, 'msgAppli': null}, msg),
+      'absent': ({'success': false, 'horlogeBloquee': true, 'msg': msg}, msg),
+    };
+
+    test('ApiService.messageHorloge : msgAppli, sinon msg, sinon message par défaut', () {
+      http.Response r(Object corps) => http.Response.bytes(utf8.encode(jsonEncode(corps)), 423);
+      for (final v in variantes.entries) {
+        expect(ApiService.messageHorloge(r(v.value.$1)), v.value.$2, reason: v.key);
+      }
+      expect(ApiService.messageHorloge(r({'success': false, 'horlogeBloquee': true, 'msgAppli': msgAppli})), msgAppli, reason: 'msgAppli seul');
+      expect(ApiService.messageHorloge(r({'success': false, 'horlogeBloquee': true, 'msgAppli': ''})), ApiLoadException.messageHorlogeParDefaut);
+    });
+
+    for (final v in variantes.entries) {
+      final (corps, attendu) = v.value;
+      final affiche = attendu == msgAppli ? 'msgAppli' : 'msg';
+      testWidgets('${v.key} — chaque écriture : $affiche affiché, une requête, session gardée', (tester) async {
+        final app = await connecte(tester);
+        final refus = ReponseFausse.json(corps, statut: 423);
+        Future<void> ecriture(String methode, String chemin, Future<Object?> Function() action) =>
+            verifier(tester, app, methode, chemin, action, refus: refus, attendu: attendu);
+        final (l, _) = await essayer(tester,
+            () => ApiPointage.liste(app.ctx, FiltresPointage(grossiste: DonneesVague3.grossiste, debut: DateTime(2026, 10, 1), fin: DateTime(2026, 10, 14))));
+        final bl = l!.pieces.firstWhere((p) => p.cle == 'BL:BL-TEST-3');
+        final retour = l.pieces.firstWhere((p) => p.cle == 'RETOUR:RET-TEST-1');
+        await ecriture('PUT', '/pointage-bl/pointer/BL/BL-TEST-3', () => ApiPointage.pointer(app.ctx, bl, true));
+        await ecriture('PUT', '/pointage-bl/sequence/BL-TEST-3', () => ApiPointage.sequence(app.ctx, bl, 'S1'));
+        await ecriture('PUT', '/pointage-bl/avoir/RET-TEST-1', () => ApiPointage.referenceAvoir(app.ctx, retour, 'AV-1'));
+        await ecriture('POST', ApiAvis.routeTraiter('AV-TEST-1'), () => ApiAvis.traiter(app.ctx, 'AV-TEST-1', StatutAvis.traite, 'Note fictive'));
+        await ecriture('POST', ApiRappels.routeMarquer, () => ApiRappels.marquer(app.ctx, ['RAP-TEST-1'], StatutRappel.prepare));
+        await ecriture('POST', ApiRappels.routeMarquer, () => ApiRappels.marquer(app.ctx, ['RAP-TEST-1'], StatutRappel.achete));
+        await ecriture('POST', ApiRappels.routeActualiser, () => ApiRappels.actualiser(app.ctx));
+        await ecriture('PUT', ApiPeremptionsCourtes.routeStatut('PC-TEST-1'),
+            () => ApiPeremptionsCourtes.statut(app.ctx, 'PC-TEST-1', StatutPeremptionCourte.reclame));
+        await ecriture('POST', AppConstants.suggestionUpdateQteEndpoint, () => Suggestions.enregistrerQuantite(app.ctx, 'ITEM-TEST-1', 3));
+        await ecriture('DELETE', '${AppConstants.suggestionDeleteItemEndpoint}/ITEM-TEST-1', () => Suggestions.supprimerLigne(app.ctx, 'ITEM-TEST-1'));
+        await ecriture('DELETE', '${AppConstants.suggestionDeleteEndpoint}/SUG-TEST-1', () => Suggestions.supprimer(app.ctx, 'SUG-TEST-1'));
+        await ecriture('POST', '/rh/mobile/terminaux/TERM-TEST-1/retirer',
+            () => const PresencesApi().changerTerminal(app.ctx, 'TERM-TEST-1', reactiver: false));
+        await ecriture('POST', '/rh/mobile/terminaux/TERM-TEST-1/reactiver',
+            () => const PresencesApi().changerTerminal(app.ctx, 'TERM-TEST-1', reactiver: true));
+        final corpsZ = RecapCaisse.corps(debut: DateTime(2026, 11, 24), fin: DateTime(2026, 11, 24));
+        await ecriture('POST', '/caisse/fetch-tickez', () => RecapCaisse.charger(app.ctx, corpsZ));
+      });
+    }
   });
 
   group('GET /horloge/public (écran de connexion, sans session)', () {
