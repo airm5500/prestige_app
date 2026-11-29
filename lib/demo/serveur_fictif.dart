@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'donnees/donnees_3_19_0.dart';
 import 'donnees/donnees_fictives.dart';
 import 'donnees/donnees_vague1.dart';
 import 'donnees/donnees_vague2.dart';
@@ -211,6 +212,7 @@ class ServeurFictif {
     installerRoutesVague2(this);
     installerRoutesVague3(this);
     installerRoutesVague4(this);
+    Donnees3190.installer(this); // 3.19.0 : GET /tableau-bord/evolution (Évolution du CA par mois)
   }
 
   static List<Map<String, Object?>> _filtrer(List<Map<String, Object?>> liste, String champ, String? recherche) {

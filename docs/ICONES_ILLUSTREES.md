@@ -51,6 +51,7 @@ Material du menu. Les icônes sont décoratives pour le lecteur d'écran (le tit
 | Rappels traitement | `gelule.png` | Pill |
 | Marge Produits Vendus | `piece.png` | Coin |
 | Tableau: Analyses | `courbe_hausse.png` | Chart increasing |
+| Évolution du CA (3.19.0) | `histogramme.png` | Bar chart (comme Evolution Stock, autre famille) |
 | Tableau: Ratios | `balance.png` | Balance scale |
 | Analyse Article | `loupe.png` | Magnifying glass tilted right |
 | Suivi 20/80 | `trophee.png` | Trophy |

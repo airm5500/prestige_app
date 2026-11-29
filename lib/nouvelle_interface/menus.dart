@@ -53,6 +53,7 @@ import 'vague3/avis_vague3.dart';
 import 'vague3/pointage_vague3.dart';
 import 'vague3/rappels_vague3.dart';
 import 'vague4/balance_vague4.dart';
+import 'vague4/ca_mensuel_vague4.dart';
 import 'vague4/peremptions_courtes_vague4.dart';
 import 'vague4/surstock_vague4.dart';
 
@@ -201,6 +202,10 @@ final menusModules = <MenuModule>[
       Question.vendu, () => const AnalyseGardeScreen(), responsables: true),
   MenuModule('CA emplacement / famille', 'Chiffre d\'affaires comparé par rayon et famille', Icons.stacked_bar_chart, Famille.analyses,
       Question.vendu, () => const CaZoneScreen(), responsables: true),
+  // 3.19.0 (demande du pharmacien) : CA mois par mois de l'année en cours, comparé à N-1 (défaut) ou aux 3 dernières
+  // années, comme le tableau de bord web (GET /tableau-bord/evolution) ; aussi par un bouton de l'onglet Pilotage.
+  MenuModule('Évolution du CA', 'CA mensuel comparé aux années précédentes', Icons.ssid_chart, Famille.analyses, Question.vendu,
+      () => const CaMensuelScreen(), responsables: true),
   // 3.11.0 (lecture seule) : administrateur et pharmacien seulement.
   MenuModule('Balance vente / caisse', 'Balance, analyse comparative, modes, alertes', Icons.balance_outlined, Famille.ventes,
       Question.vendu, () => const BalanceCaisseScreen(), responsables: true),

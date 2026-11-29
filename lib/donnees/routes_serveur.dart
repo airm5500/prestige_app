@@ -19,6 +19,9 @@
 // « routes » signifie « serveur antérieur » (retenu [dureeAbsence]). success false, réponse qui n'est pas un objet,
 // « routes » de forme inattendue, erreur réseau, 401, 403, 5xx, délai : réponse INCONNUE, rien n'est enregistré ni
 // changé ; la lecture est refaite à la session suivante (après reconnexion), jamais deux fois dans la même session.
+// 3.19.0 — absences PAR NOM ([EtatRoutes.absentes], « absentes » : { nom : date }) pour les routes non annoncées par
+// /tableau-bord/version (ex. « evolution » : GET /tableau-bord/evolution de l'écran « Évolution du CA par mois ») : un
+// 404 confirmé est retenu [dureeAbsence] ; l'état 3.17.x (routes, tva) est relu et réécrit tel quel.
 // « Veuillez vous connecter » déclenche, comme pour les autres routes du tableau de bord, le retour à la connexion
 // (ApiService._handleResponse → surSessionExpiree).
 import 'dart:convert';
@@ -41,7 +44,10 @@ class EtatRoutes {
 
   /// Dernier 404 de /tableau-bord/tva.
   final DateTime? tvaAbsenteLe;
-  const EtatRoutes({this.annoncees, this.sansRoutesLe, this.tvaAbsenteLe});
+
+  /// 3.19.0 : dernier 404 de chaque route retenue par son nom (ex. « evolution »).
+  final Map<String, DateTime> absentes;
+  const EtatRoutes({this.annoncees, this.sansRoutesLe, this.tvaAbsenteLe, this.absentes = const {}});
 
   static const vide = EtatRoutes();
 
@@ -54,6 +60,19 @@ class EtatRoutes {
   /// /tableau-bord/tva a répondu 404 il y a moins de [RoutesServeur.dureeAbsence].
   bool tvaAbsenteRecente(DateTime maintenant) => tvaAbsenteLe != null && maintenant.difference(tvaAbsenteLe!) < RoutesServeur.dureeAbsence;
 
+  /// 3.19.0 : dernier 404 retenu de la route [nom] (null : aucun).
+  DateTime? absenteLe(String nom) => absentes[nom];
+
+  /// 3.19.0 : la route [nom] a répondu 404 il y a moins de [RoutesServeur.dureeAbsence].
+  bool absenteRecente(String nom, DateTime maintenant) {
+    final le = absentes[nom];
+    return le != null && maintenant.difference(le) < RoutesServeur.dureeAbsence;
+  }
+
+  /// Copie avec [absentes] remplacées.
+  EtatRoutes avecAbsentes(Map<String, DateTime> a) =>
+      EtatRoutes(annoncees: annoncees, sansRoutesLe: sansRoutesLe, tvaAbsenteLe: tvaAbsenteLe, absentes: a);
+
   /// /tableau-bord/version a répondu sans routes il y a moins de [RoutesServeur.dureeAbsence].
   bool sansRoutesRecent(DateTime maintenant) => sansRoutesLe != null && maintenant.difference(sansRoutesLe!) < RoutesServeur.dureeAbsence;
 
@@ -61,16 +80,19 @@ class EtatRoutes {
         if (annoncees != null) 'routes': annoncees!.toList()..sort(),
         if (sansRoutesLe != null) 'sansRoutesLe': sansRoutesLe!.millisecondsSinceEpoch,
         if (tvaAbsenteLe != null) 'tvaAbsenteLe': tvaAbsenteLe!.millisecondsSinceEpoch,
+        if (absentes.isNotEmpty) 'absentes': {for (final e in absentes.entries) e.key: e.value.millisecondsSinceEpoch},
       };
 
   static EtatRoutes deJson(Object? j) {
     if (j is! Map) return vide;
     DateTime? date(Object? v) => v is int ? DateTime.fromMillisecondsSinceEpoch(v) : null;
     final r = j['routes'];
+    final a = j['absentes'];
     return EtatRoutes(
       annoncees: r is List ? {for (final x in r) if (x is String) x} : null,
       sansRoutesLe: date(j['sansRoutesLe']),
       tvaAbsenteLe: date(j['tvaAbsenteLe']),
+      absentes: a is Map ? {for (final e in a.entries) if (e.key is String && date(e.value) != null) e.key as String: date(e.value)!} : const {},
     );
   }
 }
@@ -160,12 +182,19 @@ class RoutesServeur {
   }
 
   /// /tableau-bord/tva a répondu 404 (route absente).
-  static Future<void> noterTvaAbsente(String serveur) => _modifier(
-      serveur, (e) => EtatRoutes(annoncees: e.annoncees?.difference({tva}), sansRoutesLe: e.sansRoutesLe, tvaAbsenteLe: horloge()));
+  static Future<void> noterTvaAbsente(String serveur) => _modifier(serveur,
+      (e) => EtatRoutes(annoncees: e.annoncees?.difference({tva}), sansRoutesLe: e.sansRoutesLe, tvaAbsenteLe: horloge(), absentes: e.absentes));
 
   /// /tableau-bord/tva a répondu : l'absence retenue est oubliée.
   static Future<void> oublierTvaAbsente(String serveur) =>
-      _modifier(serveur, (e) => EtatRoutes(annoncees: e.annoncees, sansRoutesLe: e.sansRoutesLe));
+      _modifier(serveur, (e) => EtatRoutes(annoncees: e.annoncees, sansRoutesLe: e.sansRoutesLe, absentes: e.absentes));
+
+  /// 3.19.0 : la route [nom] a répondu 404 (Prestige répond, la route manque).
+  static Future<void> noterAbsente(String serveur, String nom) => _modifier(serveur, (e) => e.avecAbsentes({...e.absentes, nom: horloge()}));
+
+  /// 3.19.0 : la route [nom] a répondu : son absence retenue est oubliée.
+  static Future<void> oublierAbsente(String serveur, String nom) =>
+      _modifier(serveur, (e) => e.avecAbsentes({...e.absentes}..remove(nom)));
 
   /// Réponse de /tableau-bord/version : la liste « routes » (noms non vides), null sans liste. Ne dit PAS à elle seule
   /// si le serveur est antérieur : voir [lireVersion] (3.17.2).
@@ -204,9 +233,10 @@ class RoutesServeur {
           case NatureVersion.inconnue:
             return null;
           case NatureVersion.anterieur:
-            await _modifier(serveur, (e) => EtatRoutes(sansRoutesLe: horloge(), tvaAbsenteLe: e.tvaAbsenteLe));
+            await _modifier(serveur, (e) => EtatRoutes(sansRoutesLe: horloge(), tvaAbsenteLe: e.tvaAbsenteLe, absentes: e.absentes));
           case NatureVersion.annoncees:
-            await _modifier(serveur, (e) => EtatRoutes(annoncees: routes, tvaAbsenteLe: routes!.contains(tva) ? null : e.tvaAbsenteLe));
+            await _modifier(
+                serveur, (e) => EtatRoutes(annoncees: routes, tvaAbsenteLe: routes!.contains(tva) ? null : e.tvaAbsenteLe, absentes: e.absentes));
         }
         return routes;
       } catch (_) {

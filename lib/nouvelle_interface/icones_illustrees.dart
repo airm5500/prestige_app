@@ -49,6 +49,7 @@ const illustrationsMenus = <String, String>{
   'Suivi 20/80': 'trophee',
   'Analyse de garde': 'lune',
   'CA emplacement / famille': 'classeurs',
+  'Évolution du CA': 'histogramme', // 3.19.0 (comme Evolution Stock, autre famille)
   // Stock
   'Suivi Péremption': 'sablier',
   'Evolution Stock': 'histogramme',

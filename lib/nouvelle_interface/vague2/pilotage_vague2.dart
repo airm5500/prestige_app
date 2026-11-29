@@ -21,6 +21,7 @@ import '../composants.dart';
 import '../modules/commun.dart';
 import '../modules/commun_lot3.dart' show CadreGraphique, GraphiqueCourbes, SerieGraphique;
 import '../modules/periode.dart';
+import '../vague4/ca_mensuel_vague4.dart';
 import 'ca_zone_vague2.dart' show CaLigneDetailScreen;
 import 'commun_vague2.dart';
 import 'donnees_vague2.dart';
@@ -206,6 +207,15 @@ class _OngletPilotageAccueilState extends State<OngletPilotageAccueil> with Sing
               ]),
             if (_onglet == OngletPilotage.aSuivre) _ASuivre(d, maintenant: widget.maintenant),
           ],
+          // 3.19.0 : CA mois par mois de l'année en cours (N-1 par défaut, 3 dernières années à la demande).
+          const SizedBox(height: 12),
+          CarteLigne(
+            key: const Key('pilotage_ca_mensuel'),
+            titre: 'Évolution du CA par mois',
+            lignes: const ['Année en cours comparée à N-1 ou aux 3 dernières années'],
+            bande: Charte.navy,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CaMensuelScreen(maintenant: widget.maintenant))),
+          ),
         ]),
       ),
     ]);
