@@ -30,9 +30,12 @@ if [ -z "$xcode" ]; then
   echo "::warning title=Xcode 27 absent::$(basename "$xcode") retenu (SDK iOS 26) : accepté par Apple jusqu'en avril 2027 seulement (ITMS-90725). Passer à une image macOS qui contient Xcode 27."
 fi
 sudo xcode-select -s "$xcode/Contents/Developer"
-xcodebuild -version
-sdk=$(xcodebuild -showsdks 2>/dev/null | grep -oE 'iphoneos[0-9.]+' | sort -V | tail -1 || true)
-version=$(xcodebuild -version | head -1 | sed 's/^Xcode //')
+# Sorties lues EN ENTIER avant tout filtrage : xcodebuild s'arrête (exit 134) si on lui ferme le tube (head).
+infos=$(xcodebuild -version)
+echo "$infos"
+sdks=$(xcodebuild -showsdks 2>/dev/null || true)
+sdk=$(printf '%s\n' "$sdks" | grep -oE 'iphoneos[0-9.]+' | sort -V | tail -1 || true)
+version=$(printf '%s\n' "$infos" | sed -n '1s/^Xcode //p')
 echo "::notice title=Xcode retenu::Xcode $version ($(basename "$xcode")), SDK ${sdk:-inconnu}, macOS $(sw_vers -productVersion 2>/dev/null || echo '?')"
 if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "xcode=$version" >> "$GITHUB_OUTPUT"; fi
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "Xcode retenu : **$version** ($(basename "$xcode")), SDK ${sdk:-inconnu}" >> "$GITHUB_STEP_SUMMARY"; fi
