@@ -17,6 +17,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'donnees/donnees_3_19_0.dart';
+import 'donnees/donnees_3_20_0.dart';
 import 'donnees/donnees_fictives.dart';
 import 'donnees/donnees_vague1.dart';
 import 'donnees/donnees_vague2.dart';
@@ -203,7 +204,8 @@ class ServeurFictif {
     route('/rh/presence', (r) => ReponseFausse.json(DonneesFictives.presenceDuJour(r.parametres['jour'] ?? '2026-10-13')), methode: 'GET');
     route('/rh/tableau', (r) => ReponseFausse.json(DonneesFictives.tableauPresences(r.parametres['du'] ?? '', r.parametres['au'] ?? '')),
         methode: 'GET');
-    quand('/rh/droits', ReponseFausse.json({'success': true, 'valider': true}), methode: 'GET');
+    // Comme RhRessource.droits (3.20.0 : `pointer` et `gerer` en plus de `valider`).
+    quand('/rh/droits', ReponseFausse.json({'success': true, 'pointer': true, 'gerer': true, 'valider': true}), methode: 'GET');
     route('/rh/mobile/code', (_) => ReponseFausse.json(DonneesFictives.codePointage(_codesServis++)), methode: 'GET');
     quand('/rh/mobile/terminaux', ReponseFausse.json(DonneesFictives.terminaux()), methode: 'GET');
     // Détail Mobile Money du Détail CA (appel complémentaire, au premier dépliage seulement).
@@ -213,6 +215,7 @@ class ServeurFictif {
     installerRoutesVague3(this);
     installerRoutesVague4(this);
     Donnees3190.installer(this); // 3.19.0 : GET /tableau-bord/evolution (Évolution du CA par mois)
+    Donnees3200.installer(this); // 3.20.0 : GET /rh/absences, POST /rh/absences/{id}/decision (Ressources humaines)
   }
 
   static List<Map<String, Object?>> _filtrer(List<Map<String, Object?>> liste, String champ, String? recherche) {

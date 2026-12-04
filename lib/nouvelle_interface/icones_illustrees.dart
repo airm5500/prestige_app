@@ -70,6 +70,7 @@ const illustrationsMenus = <String, String>{
   // Équipe
   'Fichier Journal': 'carnet',
   'Présences': 'badge',
+  'Ressources humaines': 'equipe', // 3.20.0 (comme l'onglet Équipe)
 };
 
 /// Icônes des onglets de la barre du bas (clé : nom de l'onglet, OngletAccueil.name).

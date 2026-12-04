@@ -137,6 +137,11 @@ problème.
 - CI : job **ios** de `.github/workflows/ci.yml` (macOS : tests iOS, `flutter build ios --release --no-codesign`,
   contrôle de l'`Info.plist` produit). Envoi : `.github/workflows/testflight.yml`, déclenché par une étiquette
   `ios-v*` (vérifiée contre `pubspec.yaml`) ou à la main depuis la branche par défaut.
+- Xcode (3.20.0) : image GitHub **macos-26** ; `tool/ios/choisir_xcode.sh` (ci.yml et testflight.yml) prend le Xcode
+  stable le plus récent **≥ 27** (SDK iOS 27, exigé par Apple dès avril 2027, avertissement ITMS-90725) ; s'il n'y en a
+  pas, le plus récent ≥ 26 avec un avertissement (envoi non bloqué) ; aucun ≥ 26 : erreur. Une modification de
+  `testflight.yml` ou de ce script lance seulement le job **controle** (compilation sans signature, aucun secret lu,
+  rien envoyé à Apple) ; l'envoi exige toujours la modification de `ios/DEMANDE_TESTFLIGHT`, une étiquette ou le bouton.
 - Outil d'envoi : **asc** (App Store Connect CLI, <https://github.com/rorkai/App-Store-Connect-CLI>, licence MIT),
   version **5.14.3** épinglée, binaire macOS arm64 vérifié par son empreinte SHA-256 écrite dans le workflow ;
   télémétrie coupée (`ASC_TELEMETRY_DISABLED`, `DO_NOT_TRACK`) ; authentification par variables d'environnement

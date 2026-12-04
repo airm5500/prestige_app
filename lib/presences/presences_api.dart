@@ -12,6 +12,8 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import 'conges_modeles.dart';
+import 'droits_rh.dart';
 import 'presences_modeles.dart';
 
 class PresencesApi {
@@ -57,11 +59,17 @@ class PresencesApi {
     }
   }
 
-  static Future<T> _appel<T>(Future<T> Function() f) async {
+  /// 3.20.0 : chaque réponse d'une route qui exige P_SM_RH apprend le droit à l'application (droits_rh.dart) :
+  /// acceptée → oui ; refus de droit → non. [apprendre] faux pour /rh/droits (P_RH_POINTER suffit au serveur).
+  static Future<T> _appel<T>(Future<T> Function() f, {bool apprendre = true}) async {
     try {
-      return await f();
+      final r = await f();
+      if (apprendre) DroitsRh.noterAcces(true);
+      return r;
     } on ApiLoadException catch (e) {
-      throw _preciser(e);
+      final p = _preciser(e);
+      if (p.nature == NatureErreur.droit) DroitsRh.noterAcces(false);
+      throw p;
     }
   }
 
@@ -137,6 +145,59 @@ class PresencesApi {
         final r = _objet(await ApiService().post(context, '/rh/mobile/terminaux/${Uri.encodeComponent(id)}/${reactiver ? 'reactiver' : 'retirer'}', {}));
         final m = '${r['message'] ?? r['msg'] ?? ''}'.trim();
         return m.isNotEmpty ? m : (reactiver ? 'Téléphone réactivé.' : 'Téléphone retiré.');
+      });
+}
+
+/// 3.20.0 — droits RH de la session (GET /rh/droits, RhRessource.droits) : `gerer` = P_SM_RH, `valider` =
+/// P_RH_VALIDER_CONGE (relu en base par le serveur). Serveur plus ancien sans `gerer` : la réponse acceptée vaut
+/// P_SM_RH (la route ne répondait alors qu'avec ce droit).
+class DroitsRhServeur {
+  final bool gerer;
+  final bool valider;
+  const DroitsRhServeur({required this.gerer, required this.valider});
+}
+
+bool _vrai(Object? v) => v == true || '$v'.trim().toLowerCase() == 'true';
+
+extension PresencesApiRh on PresencesApi {
+  /// GET /rh/droits.
+  Future<DroitsRhServeur> droits(BuildContext context) => PresencesApi._appel(() async {
+        final r = PresencesApi._objet(await ApiService().get(context, '/rh/droits'));
+        final d = DroitsRhServeur(gerer: r.containsKey('gerer') ? _vrai(r['gerer']) : true, valider: _vrai(r['valider']));
+        DroitsRh.noterAcces(d.gerer);
+        DroitsRh.valider = d.gerer && d.valider;
+        return d;
+      }, apprendre: false);
+
+  /// GET /rh/absences?du=&au=[&statut=] (RhRessource.absences). Sans le droit de valider, le serveur ne rend que les
+  /// demandes du compte (son employé, ou saisies par lui).
+  Future<List<AbsenceRh>> absences(BuildContext context, DateTime du, DateTime au, {String? statut}) => PresencesApi._appel(() async {
+        final r = PresencesApi._objet(await ApiService().get(context, '/rh/absences', queryParams: {
+          'du': jourCle(du),
+          'au': jourCle(au),
+          if (statut != null && statut.isNotEmpty) 'statut': statut,
+        }));
+        final lignes = PresencesApi._liste(r['data'], 'les congés et absences');
+        try {
+          return [for (final e in lignes) AbsenceRh.fromJson(e)];
+        } catch (_) {
+          throw const ApiLoadException('Congés et absences illisibles.', nature: NatureErreur.reponse);
+        }
+      });
+
+  /// POST /rh/absences/{id}/decision?statut=VALIDE|REFUSE (RhRessource.decider : P_SM_RH et P_RH_VALIDER_CONGE) →
+  /// message du serveur. Refus « pas le droit de valider » : le droit de valider est oublié pour la session.
+  Future<String> decider(BuildContext context, String id, {required bool valider}) => PresencesApi._appel(() async {
+        final statut = valider ? 'VALIDE' : 'REFUSE';
+        try {
+          final r = PresencesApi._objet(
+              await ApiService().post(context, '/rh/absences/${Uri.encodeComponent(id)}/decision?statut=$statut', {}));
+          final m = '${r['message'] ?? r['msg'] ?? ''}'.trim();
+          return m.isNotEmpty ? m : (valider ? 'Absence validée.' : 'Absence refusée.');
+        } on ApiLoadException catch (e) {
+          if (e.message.toLowerCase().contains('droit de valider')) DroitsRh.valider = false;
+          rethrow;
+        }
       });
 }
 

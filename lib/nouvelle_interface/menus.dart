@@ -18,6 +18,7 @@
 // pas modifiés : « Fiche Article » y garde sa place pour l'ancienne interface (menusRetiresNouvelle, HomeSettingsProvider.fusionnerOrdre).
 import 'package:flutter/material.dart';
 
+import '../presences/droits_rh.dart';
 import '../presences/presences_screen.dart';
 import '../providers/home_settings_provider.dart';
 import 'charte.dart';
@@ -55,6 +56,7 @@ import 'vague3/rappels_vague3.dart';
 import 'vague4/balance_vague4.dart';
 import 'vague4/ca_mensuel_vague4.dart';
 import 'vague4/peremptions_courtes_vague4.dart';
+import 'vague4/ressources_humaines_vague4.dart';
 import 'vague4/surstock_vague4.dart';
 
 enum Famille { ventes, credits, analyses, stock, fournisseurs, equipe }
@@ -122,8 +124,13 @@ class MenuModule {
   /// Menu absent pour l'administrateur et le pharmacien, qui l'ont DANS un autre menu (3.11.0 : « Evolution Stock »,
   /// ouverte par le bouton « Évolution du stock » de la Valorisation, réservée à eux). Les autres profils le gardent.
   final bool inclusPourResponsables;
+
+  /// 3.20.0 : menu soumis au droit « Ressources humaines » (P_SM_RH) appris du serveur pendant la session
+  /// (presences/droits_rh.dart) : visible quand le serveur l'a accordé ; pour l'administrateur et le pharmacien, aussi
+  /// tant que le serveur n'a rien dit ; caché dès que le serveur l'a refusé.
+  final bool droitRh;
   const MenuModule(this.titre, this.sousTitre, this.icone, this.famille, this.question, this.ecran,
-      {this.responsables = false, this.inclusPourResponsables = false});
+      {this.responsables = false, this.inclusPourResponsables = false, this.droitRh = false});
 
   /// Format attendu par l'écran « Personnaliser l'accueil » (commun aux deux interfaces).
   Map<String, dynamic> get pourPersonnalisation => {'title': titre, 'icon': icone, 'color': Charte.navy};
@@ -222,7 +229,19 @@ final menusModules = <MenuModule>[
       () => const AvisScreen(), responsables: true),
   MenuModule('Rappels traitement', 'Traitements habituels à préparer', Icons.medication_outlined, Famille.credits,
       Question.commander, () => const RappelsScreen(), responsables: true),
+  // 3.20.0 (demande du pharmacien) : Présence du jour | Congés et absences (validation si le serveur le permet).
+  MenuModule(TextesRh.titreMenu, 'Présence du jour, congés et absences', Icons.groups_outlined, Famille.equipe, Question.equipe,
+      () => const RessourcesHumainesScreen(), droitRh: true),
 ];
+
+/// 3.20.0 : le compte peut voir [m].
+bool menuAutorise(MenuModule m, {required bool responsable}) {
+  if (m.droitRh) {
+    final rh = DroitsRh.gerer.value;
+    return rh == true || (responsable && rh != false);
+  }
+  return responsable ? !m.inclusPourResponsables : !m.responsables;
+}
 
 /// Menus auxquels le compte connecté a droit : les menus réservés (vague 1) seulement pour l'administrateur et le
 /// pharmacien. Sert à l'accueil, à la recherche et à « Personnaliser l'accueil ».
@@ -230,7 +249,7 @@ List<MenuModule> menusAutorises() {
   final responsable = ProfilAcces.responsable;
   return [
     for (final m in menusModules)
-      if (responsable ? !m.inclusPourResponsables : !m.responsables) m,
+      if (menuAutorise(m, responsable: responsable)) m,
   ];
 }
 

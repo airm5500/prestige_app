@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../services/api_service.dart';
 import '../utils/saisie.dart';
 import '../widgets/erreurs_chargement.dart';
 import 'fiche_employe_screen.dart';
@@ -16,7 +17,15 @@ import 'presences_widgets.dart';
 class PresenceJourView extends StatefulWidget {
   /// Jour affiché au départ (aujourd'hui par défaut).
   final DateTime? jour;
-  const PresenceJourView({super.key, this.jour});
+
+  /// 3.20.0 (menu « Ressources humaines ») : message affiché à la place de celui d'origine quand la route manque sur
+  /// le serveur (404). Null (menu « Présences ») : message d'origine.
+  final String? messageRouteAbsente;
+
+  /// 3.20.0 : bascule Aujourd'hui (0) / Hier (1) dessinée par l'écran appelant (puces de la nouvelle interface) ;
+  /// sélection -1 : autre jour. Null : bascule d'origine.
+  final Widget Function(int selection, ValueChanged<int> choisir)? bascule;
+  const PresenceJourView({super.key, this.jour, this.messageRouteAbsente, this.bascule});
 
   @override
   State<PresenceJourView> createState() => PresenceJourViewState();
@@ -77,6 +86,12 @@ class PresenceJourViewState extends State<PresenceJourView> {
         if (_donnees != null && !_memeJour(_donnees!.jour, _jour)) _donnees = null;
       });
     }
+  }
+
+  String _message(Object e) {
+    final m = widget.messageRouteAbsente;
+    if (m != null && e is ApiLoadException && e.code == 404 && e.nature == NatureErreur.refus) return m;
+    return messageErreur(e);
   }
 
   static bool _memeJour(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
@@ -161,12 +176,12 @@ class PresenceJourViewState extends State<PresenceJourView> {
       ),
       const SizedBox(height: 10),
       if (_chargement) const LinearProgressIndicator(),
-      if (_erreur != null && _donnees != null) LoadErrorBanner(message: messageErreur(_erreur!), onRetry: actualiser),
+      if (_erreur != null && _donnees != null) LoadErrorBanner(message: _message(_erreur!), onRetry: actualiser),
     ];
 
     final List<Widget> corps;
     if (_erreur != null && _donnees == null) {
-      corps = [BlocErreur(message: messageErreur(_erreur!), onRetry: actualiser)];
+      corps = [BlocErreur(message: _message(_erreur!), onRetry: actualiser)];
     } else if (_donnees == null) {
       corps = const [];
     } else if (lignes.isEmpty) {
@@ -177,7 +192,9 @@ class PresenceJourViewState extends State<PresenceJourView> {
         ),
       ];
     } else if (visibles.isEmpty) {
-      corps = [Padding(padding: const EdgeInsets.all(32), child: Text('Aucun employé ne correspond à « $_filtre ».', textAlign: TextAlign.center))];
+      corps = [
+        Padding(padding: const EdgeInsets.all(32), child: Text('Aucun employé ne correspond à « $_filtre ».', textAlign: TextAlign.center))
+      ];
     } else {
       corps = enColonnes([for (final l in visibles) _carte(l, seuil, maintenant)], tablette);
     }
@@ -200,20 +217,23 @@ class PresenceJourViewState extends State<PresenceJourView> {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        SegmentedButton<int>(
-          key: const Key('presences_bascule_jour'),
-          segments: const [
-            ButtonSegment(value: 0, label: Text('Aujourd\'hui')),
-            ButtonSegment(value: 1, label: Text('Hier')),
-          ],
-          selected: {if (selection != null) selection},
-          emptySelectionAllowed: true,
-          showSelectedIcon: false,
-          onSelectionChanged: (s) {
-            if (s.isEmpty) return;
-            _choisirJour(s.first == 0 ? _aujourdhui : _hier);
-          },
-        ),
+        if (widget.bascule != null)
+          widget.bascule!(selection ?? -1, (i) => _choisirJour(i == 0 ? _aujourdhui : _hier))
+        else
+          SegmentedButton<int>(
+            key: const Key('presences_bascule_jour'),
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Aujourd\'hui')),
+              ButtonSegment(value: 1, label: Text('Hier')),
+            ],
+            selected: {if (selection != null) selection},
+            emptySelectionAllowed: true,
+            showSelectedIcon: false,
+            onSelectionChanged: (s) {
+              if (s.isEmpty) return;
+              _choisirJour(s.first == 0 ? _aujourdhui : _hier);
+            },
+          ),
         OutlinedButton.icon(
           key: const Key('presences_choisir_date'),
           onPressed: _calendrier,
@@ -236,7 +256,9 @@ class PresenceJourViewState extends State<PresenceJourView> {
     ];
     return CartePresence(
       key: Key('presence_${l.employeId}'),
-      bande: statut == StatutPresence.present || statut == StatutPresence.repos || statut == StatutPresence.conge ? null : couleurStatut(statut),
+      bande: statut == StatutPresence.present || statut == StatutPresence.repos || statut == StatutPresence.conge
+          ? null
+          : couleurStatut(statut),
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(
@@ -270,13 +292,15 @@ class PresenceJourViewState extends State<PresenceJourView> {
             if (statut == StatutPresence.absent) const Text('Aucun pointage', style: TextStyle(fontSize: 13, color: couleurGris)),
             if (statut == StatutPresence.attendu && !l.arrive)
               const Text('Pas encore arrivé(e)', style: TextStyle(fontSize: 13, color: couleurGris)),
-            if (l.absence.isNotEmpty) Text('Absence validée : ${absenceLisible(l.absence)}', style: const TextStyle(fontSize: 13, color: couleurGris)),
+            if (l.absence.isNotEmpty)
+              Text('Absence validée : ${absenceLisible(l.absence)}', style: const TextStyle(fontSize: 13, color: couleurGris)),
             if (l.departAnticipe > 0)
               Text('Départ anticipé de ${dureeLisible(l.departAnticipe)}', style: const TextStyle(fontSize: 13, color: Color(0xFFA16207))),
             if (l.pointages.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Text(l.pointages, style: const TextStyle(fontSize: 13, color: couleurEncre, fontFeatures: [FontFeature.tabularFigures()])),
+                child: Text(l.pointages,
+                    style: const TextStyle(fontSize: 13, color: couleurEncre, fontFeatures: [FontFeature.tabularFigures()])),
               ),
             for (final p in phrases)
               Padding(

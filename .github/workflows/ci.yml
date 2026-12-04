@@ -135,22 +135,15 @@ jobs:
   # Info.plist, icônes) et tests des capacités iOS. Indépendant du job Android ci-dessus (aucun impact sur lui).
   # L'envoi signé vers TestFlight est dans testflight.yml (lancé à la main, seulement si les secrets existent).
   ios:
-    runs-on: macos-15
+    # 3.20.0 : macOS 26 (image GitHub avec Xcode 27 : SDK iOS 27 exigé par Apple dès avril 2027, ITMS-90725).
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
-      # Apple exige le SDK iOS 26 (Xcode 26 ou plus) pour tout envoi à App Store Connect / TestFlight.
-      - name: Xcode 26 ou plus récent
-        run: |
-          xcode=$(ls -d /Applications/Xcode_2[6-9]*.app /Applications/Xcode_[3-9][0-9]*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
-          if [ -z "$xcode" ]; then
-            echo "Xcode présents :"; ls -d /Applications/Xcode*.app
-            echo "::error title=Xcode::aucun Xcode 26 (ou plus) stable sur cette machine : Apple refuse les envois faits avec un SDK plus ancien."
-            exit 1
-          fi
-          sudo xcode-select -s "$xcode/Contents/Developer"
-          xcodebuild -version
+      # Xcode stable le plus récent >= 27 ; à défaut >= 26 avec un avertissement (tool/ios/choisir_xcode.sh).
+      - name: Xcode 27 (ou 26 en repli)
+        run: bash tool/ios/choisir_xcode.sh
 
       - uses: subosito/flutter-action@v2
         with:
@@ -184,3 +177,5 @@ jobs:
           # 3.12.1 : iOS 15 au minimum (avertissement ITMS-90068 d'Apple sur iOS 13).
           [ "$(lire MinimumOSVersion)" = "15.0" ] || { echo "::error title=iOS minimal::$(lire MinimumOSVersion) ≠ 15.0"; exit 1; }
           echo "::notice title=Application iOS::$version · $(lire CFBundleIdentifier) · iOS $(lire MinimumOSVersion) minimum"
+          # 3.20.0 : SDK et Xcode réellement utilisés (Apple exige le SDK iOS 27 dès avril 2027).
+          echo "::notice title=SDK iOS::$(lire DTSDKName 2>/dev/null || echo inconnu) · Xcode $(lire DTXcode 2>/dev/null || echo inconnu) (DTXcode)"

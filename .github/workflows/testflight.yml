@@ -29,6 +29,10 @@ on:
       - 'claude/presences'
     paths:
       - 'ios/DEMANDE_TESTFLIGHT'
+      # 3.20.0 : un changement de ce workflow ou du choix de Xcode lance seulement la compilation de CONTRÔLE (job
+      # « controle », sans signature, rien n'est envoyé à Apple) ; l'envoi exige toujours ios/DEMANDE_TESTFLIGHT.
+      - '.github/workflows/testflight.yml'
+      - 'tool/ios/choisir_xcode.sh'
   workflow_dispatch:
     inputs:
       numero_build:
@@ -61,8 +65,34 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       pret: ${{ steps.secrets.outputs.pret }}
+      envoi: ${{ steps.nature.outputs.envoi }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # 3.20.0 : un envoi de code sur la branche n'est une DEMANDE d'envoi que s'il modifie ios/DEMANDE_TESTFLIGHT ;
+      # sinon (workflow ou choix de Xcode modifié) seule la compilation de contrôle est faite. Étiquette ou bouton :
+      # envoi comme avant. En cas de doute (historique illisible) : pas d'envoi.
+      - name: Nature du lancement (envoi ou contrôle)
+        id: nature
+        env:
+          AVANT: ${{ github.event.before }}
+        run: |
+          envoi=true
+          if [ "$GITHUB_REF_TYPE" = branch ] && [ "$GITHUB_EVENT_NAME" = push ]; then
+            envoi=false
+            if [ -n "$AVANT" ] && [ "$AVANT" != 0000000000000000000000000000000000000000 ] \
+              && git diff --name-only "$AVANT" "$GITHUB_SHA" 2>/dev/null | grep -qx 'ios/DEMANDE_TESTFLIGHT'; then
+              envoi=true
+            fi
+          fi
+          echo "envoi=$envoi" >> "$GITHUB_OUTPUT"
+          if [ "$envoi" = true ]; then
+            echo "::notice title=TestFlight::demande d'envoi"
+          else
+            echo "::notice title=TestFlight::contrôle seulement (ios/DEMANDE_TESTFLIGHT inchangé) : compilation iOS sans signature, rien n'est envoyé à Apple."
+          fi
 
       # Étiquette : « ios-v » + version de pubspec.yaml avec « - » à la place du « + » (3.12.0+48 → ios-v3.12.0-48).
       - name: Étiquette conforme à pubspec.yaml
@@ -81,7 +111,7 @@ jobs:
       # Demande par fichier : la 1re ligne de ios/DEMANDE_TESTFLIGHT doit être exactement la version de pubspec.yaml
       # (les lignes suivantes gardent l'historique des demandes ; en ajouter une relance l'envoi).
       - name: Demande conforme à pubspec.yaml
-        if: github.ref_type == 'branch' && github.event_name == 'push'
+        if: github.ref_type == 'branch' && github.event_name == 'push' && steps.nature.outputs.envoi == 'true'
         run: |
           version=$(sed -n 's/^version: *//p' pubspec.yaml | tr -d '[:space:]')
           demande=$(head -n 1 ios/DEMANDE_TESTFLIGHT | tr -d '[:space:]')
@@ -105,10 +135,46 @@ jobs:
             echo "::notice title=TestFlight::Secrets App Store Connect absents : rien n'est envoyé (docs/ios/README.md)."
           fi
 
+  # 3.20.0 : compilation de CONTRÔLE (workflow ou choix de Xcode modifié) : même machine et même choix de Xcode que
+  # l'envoi, `flutter build ios --release --no-codesign`, AUCUN secret lu, rien n'est envoyé à Apple.
+  controle:
+    needs: verifier
+    if: needs.verifier.outputs.envoi != 'true'
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode 27 (ou 26 en repli)
+        id: xcode
+        run: bash tool/ios/choisir_xcode.sh
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+          cache: true
+
+      - name: Dépendances
+        run: flutter pub get
+
+      - name: Build iOS de contrôle (sans signature, aucun envoi)
+        run: flutter build ios --release --no-codesign
+
+      - name: Résultat
+        env:
+          XCODE: ${{ steps.xcode.outputs.xcode }}
+        run: |
+          plist=build/ios/iphoneos/Runner.app/Info.plist
+          sdk=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$plist" 2>/dev/null || echo inconnu)
+          xc=$(/usr/libexec/PlistBuddy -c 'Print :DTXcode' "$plist" 2>/dev/null || echo inconnu)
+          echo "::notice title=Contrôle iOS::compilé avec Xcode $XCODE (DTXcode $xc, SDK $sdk), sans signature ; rien n'a été envoyé à Apple."
+
   testflight:
     needs: verifier
-    if: needs.verifier.outputs.pret == 'true'
-    runs-on: macos-15
+    if: needs.verifier.outputs.pret == 'true' && needs.verifier.outputs.envoi == 'true'
+    # 3.20.0 : macOS 26 (Xcode 27, SDK iOS 27 exigé par Apple dès avril 2027, ITMS-90725).
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       # Valeurs brutes des secrets ; ASC_KEY_ID, ASC_ISSUER_ID et APPLE_TEAM_ID (nettoyées) sont posées par l'étape
@@ -122,17 +188,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Apple exige le SDK iOS 26 (Xcode 26 ou plus) pour tout envoi à App Store Connect / TestFlight.
-      - name: Xcode 26 ou plus récent
-        run: |
-          xcode=$(ls -d /Applications/Xcode_2[6-9]*.app /Applications/Xcode_[3-9][0-9]*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
-          if [ -z "$xcode" ]; then
-            echo "Xcode présents :"; ls -d /Applications/Xcode*.app
-            echo "::error title=Xcode::aucun Xcode 26 (ou plus) stable sur cette machine : Apple refuse les envois faits avec un SDK plus ancien."
-            exit 1
-          fi
-          sudo xcode-select -s "$xcode/Contents/Developer"
-          xcodebuild -version
+      # Xcode stable le plus récent >= 27 ; à défaut >= 26 avec un avertissement, sans bloquer l'envoi
+      # (tool/ios/choisir_xcode.sh, le même que ci.yml).
+      - name: Xcode 27 (ou 26 en repli)
+        run: bash tool/ios/choisir_xcode.sh
 
       - uses: subosito/flutter-action@v2
         with:

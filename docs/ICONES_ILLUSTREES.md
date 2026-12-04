@@ -74,6 +74,7 @@ Material du menu. Les icônes sont décoratives pour le lecteur d'écran (le tit
 | Péremptions courtes (3.15.0) | `calendrier.png` | Spiral calendar |
 | Fichier Journal | `carnet.png` | Notebook |
 | Présences | `badge.png` | Identification card |
+| Ressources humaines (3.20.0) | `equipe.png` | Health worker (Default), comme l'onglet Équipe |
 
 ### Barre du bas
 

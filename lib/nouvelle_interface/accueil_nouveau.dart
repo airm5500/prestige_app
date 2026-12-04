@@ -18,6 +18,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../presences/droits_rh.dart';
 import '../presences/presences_modeles.dart';
 import '../presences/presences_screen.dart';
 import '../providers/auth_provider.dart';
@@ -38,6 +39,7 @@ import 'recherche_produit_analyses.dart';
 import 'reglages_nouveaux.dart';
 import 'vague4/perimes_vague4.dart';
 import 'vague4/tableau_bord_vague4.dart';
+import 'vague4/ressources_humaines_vague4.dart';
 import 'vague1/alertes_vague1.dart';
 import 'vague1/donnees_vague1.dart' show ReglageAlerte, ReglagesAlertes, TypeAlerte, ValeursAlertes;
 import 'vague1/profil_acces.dart';
@@ -238,9 +240,10 @@ class _AccueilNouveauState extends State<AccueilNouveau> {
   void _choisirOnglet(int i) => setState(() => _onglet = i);
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: ProfilAcces.utilisateur,
-        builder: (context, _, __) => ListenableBuilder(listenable: ApparenceAccueilPrefs.ecoute, builder: (context, _) => _construire(context)),
+  // 3.20.0 : les droits RH appris pendant la session (menu « Ressources humaines ») redessinent aussi l'accueil.
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([ProfilAcces.utilisateur, DroitsRh.gerer]),
+        builder: (context, _) => ListenableBuilder(listenable: ApparenceAccueilPrefs.ecoute, builder: (context, _) => _construire(context)),
       );
 
   Widget _construire(BuildContext context) {
@@ -940,11 +943,15 @@ class OngletAnalyses extends StatelessWidget {
 class OngletEquipe extends StatelessWidget {
   const OngletEquipe({super.key});
 
+  // 3.20.0 : redessiné quand le serveur révèle les droits RH (menu « Ressources humaines »).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<bool?>(valueListenable: DroitsRh.gerer, builder: (context, _, __) => _construire(context));
+
+  Widget _construire(BuildContext context) {
     final menus = menusVisibles(context.watch<HomeSettingsProvider>());
     final presences = menus.any((m) => m.titre == 'Présences');
     final journal = menus.any((m) => m.titre == 'Fichier Journal');
+    final rh = menus.any((m) => m.titre == TextesRh.titreMenu); // 3.20.0
     void ouvrir(Widget ecran) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ecran));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const EnTeteNavy(titre: 'Équipe', sousTitre: 'Présences, retards et journal', retour: false),
@@ -973,6 +980,20 @@ class OngletEquipe extends StatelessWidget {
                     onTap: () => ouvrir(const PresencesScreen(onglet: 2))),
               ],
             ),
+          if (rh)
+            CarteSection(
+              titre: TextesRh.titreMenu,
+              icone: Icons.groups_outlined,
+              padding: const EdgeInsets.fromLTRB(0, 14, 0, 4),
+              enfants: [
+                LigneMenu(
+                    key: const Key('equipe_conges_absences'),
+                    icone: Icons.event_note_outlined,
+                    titre: TextesRh.ongletConges,
+                    sousTitre: 'Demandes à valider, congés et absences du mois',
+                    onTap: () => ouvrir(const RessourcesHumainesScreen(initial: 1))),
+              ],
+            ),
           if (journal)
             CarteSection(
               titre: 'Activité',
@@ -986,7 +1007,7 @@ class OngletEquipe extends StatelessWidget {
                     onTap: () => ouvrir(const FichierJournalNouveau())),
               ],
             ),
-          if (!presences && !journal)
+          if (!presences && !journal && !rh)
             const Text('Aucun menu « Équipe » activé (Réglages › Personnaliser l\'accueil).', style: TextStyle(color: Charte.gris)),
         ]),
       ),

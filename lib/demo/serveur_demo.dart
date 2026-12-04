@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'donnees/donnees_3_17_1.dart';
+import 'donnees/donnees_3_20_0.dart';
 import 'donnees/donnees_fictives.dart';
 import 'donnees/donnees_lot2.dart';
 import 'donnees/donnees_lot4.dart';
@@ -126,6 +127,8 @@ class ServeurDemo extends ServeurFictif {
     quand('/fichearticle/perimes', ReponseFausse.json(DonneesFictives.perimes()), methode: 'GET');
     quand('/etat-control-bon/list-annuelle', ReponseFausse.json(DonneesFictives.etatControleAchat()), methode: 'GET');
     route('/rh/presence', (r) => ReponseFausse.json(DonneesFictives.presenceEquipe(r.parametres['jour'] ?? '2026-10-14')), methode: 'GET');
+    // 3.20.0 : congés et absences écrits pour la journée de référence (dates décalées vers aujourd'hui comme le reste).
+    Donnees3200.installer(this, maintenant: () => reference);
     // Catalogue de démonstration (Analyse Article, recherche de produit, Fiche Article).
     route('/info', (r) => ReponseFausse.json([
           for (final a in articlesAnalyse())

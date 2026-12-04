@@ -13,6 +13,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../models/user_model.dart';
+import '../../presences/droits_rh.dart';
 
 class ProfilAcces {
   ProfilAcces._();
@@ -20,8 +21,9 @@ class ProfilAcces {
   /// Valeur de « xtypeuser » des profils administrateur et pharmacien.
   static const typeResponsable = 'dashboard';
 
-  /// Utilisateur connecté (null : personne).
-  static final ValueNotifier<AppUser?> utilisateur = ValueNotifier<AppUser?>(null);
+  /// Utilisateur connecté (null : personne). 3.20.0 : chaque changement (connexion, déconnexion) oublie les droits
+  /// RH appris pendant la session précédente (presences/droits_rh.dart).
+  static final ValueNotifier<AppUser?> utilisateur = ValueNotifier<AppUser?>(null)..addListener(DroitsRh.reinitialiser);
 
   /// Rôles responsables (`role.code` de la connexion, serveurs récents).
   static const rolesResponsables = {'PHARMACIEN', 'ADMINISTRATEUR', 'SUPER_ADMINISTRATEUR', 'SYSTEME'};
