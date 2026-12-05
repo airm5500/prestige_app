@@ -9,7 +9,8 @@
 # ios/Flutter/Prestige.xcconfig), TESTFLIGHT_GROUP (groupe de testeurs, envois par étiquette).
 #
 # Signature : automatique, gérée par Apple (xcodebuild -allowProvisioningUpdates avec la clé API : aucun certificat
-# ni profil à déposer). Envoi : asc (App Store Connect CLI, open source, licence MIT,
+# ni profil à déposer). Depuis le 05/12/2026 : archive sans signature, signée à l'export par la signature dans le
+# nuage d'Apple (aucun certificat de développement créé sur la machine). Envoi : asc (App Store Connect CLI, open source, licence MIT,
 # https://github.com/rorkai/App-Store-Connect-CLI), version ÉPINGLÉE et empreinte SHA-256 vérifiée.
 # Secrets : jamais écrits dans le dépôt ni affichés ; la clé .p8 est écrite dans le dossier temporaire du runner
 # (droits 600) puis supprimée, même en cas d'échec.
@@ -333,13 +334,17 @@ jobs:
       - name: Préparation Flutter (configuration Xcode, sans signature)
         run: flutter build ios --release --config-only --no-codesign --build-name "$NOM_VERSION" --build-number "$NUMERO_BUILD"
 
-      - name: Archive signée (signature automatique par la clé API)
+      # Archive SANS signature : la signature automatique de l'archive créait un certificat « Apple Development » neuf
+      # sur chaque machine GitHub (machine jetable), jusqu'à la limite du compte (« Your account has reached the
+      # maximum number of certificates », constaté le 05/12 sur l'envoi de Prestige Pointage, même compte Apple).
+      # L'export ci-dessous signe l'application pour la distribution par la signature dans le nuage d'Apple
+      # (certificat géré par Apple, rien de créé sur la machine).
+      - name: Archive (sans signature locale ; signée à l'export par Apple)
         run: |
           xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runner.xcarchive" archive \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_PRIVATE_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
 
       - name: Export de l'IPA (App Store Connect)
         run: |
@@ -356,6 +361,9 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_PRIVATE_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             2>&1 | tee "$RUNNER_TEMP/export.log"; then
+            if grep -q "maximum number of certificates" "$RUNNER_TEMP/export.log"; then
+              echo "::error title=Certificats Apple::Le compte a atteint le nombre maximal de certificats : révoquez les anciens certificats « Apple Development » créés par les machines GitHub (developer.apple.com › Certificates, Identifiers & Profiles › Certificates)."
+            fi
             if grep -q "Cloud signing permission error" "$RUNNER_TEMP/export.log"; then
               echo "::error title=Rôle de la clé API::Apple refuse la signature de distribution (« Cloud signing permission error ») : la clé n'a pas l'accès Admin. Créez une clé d'équipe avec l'accès « Admin » (App Store Connect › Utilisateurs et accès › Intégrations › Team Keys › +) et remplacez APP_STORE_CONNECT_KEY_ID et APP_STORE_CONNECT_PRIVATE_KEY."
             fi
