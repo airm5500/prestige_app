@@ -16,7 +16,8 @@ quatre** : la créer une fois (étape 3) et déposer les **mêmes** secrets dans
 | Nom du paquet (package name) | **`com.dici.prestige_app`** (depuis la 3.13.0 ; ne peut plus jamais changer sur Play) |
 | Piste | Test interne (`internal`) |
 | Format envoyé | App Bundle `.aab`, signé par **votre** clé d'envoi, re-signé par Google (Play App Signing) |
-| Android minimum / cible | Android 5.0 (API 21) / Android 16 (API 36, exigé par Google depuis le 31/08/2026 ; pour le seul paquet Google Play) |
+| Android minimum / cible (paquet Google Play) | Android 7.0 (API 24, exigé par la protection automatique Play depuis la 3.20.1) / Android 16 (API 36, exigé par Google depuis le 31/08/2026) |
+| Android minimum / cible (APK : PC du pharmacien, Sunmi) | Android 5.0 (API 21) / API 35, inchangés |
 
 ## 1. Compte Google Play Console
 
@@ -169,6 +170,11 @@ Store (description, captures, icône 512 × 512, image 1024 × 500) et examen pa
   aucune plateforme « Android 16 » à installer sur le poste. AGP 8.7.3 avec compileSdk 36 :
   `android.suppressUnsupportedCompileSdk=36` (`android/gradle.properties`). `ci.yml` contrôle l'APK à 35 et construit
   un App Bundle de contrôle à 36, sans clé.
+- SDK minimum (3.20.1) : **24 pour le seul build Google Play** (même propriété `pharmacienTargetSdk`) : la Play
+  Console refuse un App Bundle en 21 (« La protection automatique Play nécessite le SDK 24 ou version ultérieure ») ;
+  les APK gardent **21**. `play.yml` refuse un AAB dont le manifeste fusionné a minSdk < 24 ; `ci.yml` contrôle l'APK
+  à 21 et l'App Bundle de contrôle à 24. Sur le PC : `flutter build appbundle --release
+  --android-project-arg=pharmacienTargetSdk=36` (sans la propriété, le bundle reste en 21 et Google le refuse).
 - Workflow : `.github/workflows/play.yml` (AAB en artefact si la clé existe ; envoi seulement si `android/DEMANDE_PLAY`
   change et si `PLAY_SERVICE_ACCOUNT_JSON` existe ; action `r0adkll/upload-google-play` épinglée par SHA, v1.1.5).
   L'APK reste construit par `ci.yml`.

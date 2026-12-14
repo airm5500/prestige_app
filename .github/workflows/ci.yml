@@ -105,25 +105,30 @@ jobs:
 
       # 3.13.1 : l'APK (terminaux Sunmi, PC du pharmacien) garde l'API cible de Flutter (35) ; seul le build Google Play
       # passe à 36 (play.yml).
-      - name: API cible de l'APK (35, pas 36)
+      - name: API cible de l'APK (35, pas 36 ; minSdk 21)
         shell: bash
         run: |
           manifeste=$(find build/app/intermediates -path '*merged_manifest*' -path '*elease*' -name AndroidManifest.xml | head -1)
           cible=$(grep -o 'android:targetSdkVersion="[0-9]*"' "$manifeste" | head -1)
           echo "APK : $cible ($manifeste)"
           if [ "$cible" != 'android:targetSdkVersion="35"' ]; then echo "::error title=API cible de l'APK::$cible (attendu : 35)"; exit 1; fi
-          echo "::notice title=API cible de l'APK::$cible"
+          # 3.20.1 : l'APK garde minSdk 21 (seul le build Google Play passe à 24).
+          min=$(grep -o 'android:minSdkVersion="[0-9]*"' "$manifeste" | head -1)
+          if [ "$min" != 'android:minSdkVersion="21"' ]; then echo "::error title=SDK minimum de l'APK::$min (attendu : 21)"; exit 1; fi
+          echo "::notice title=API cible de l'APK::$cible, $min"
 
       # 3.13.1 : le build Google Play (targetSdk / compileSdk 36) est construit ici aussi, SANS clé (signé debug, jamais
       # publié) : une incompatibilité d'Android 16 (greffon, Gradle) se voit à chaque envoi de code, même sans secrets.
-      - name: Contrôle du build Google Play (App Bundle targetSdk 36, sans clé)
+      - name: Contrôle du build Google Play (App Bundle targetSdk 36, minSdk 24, sans clé)
         shell: bash
         run: |
           flutter build appbundle --release --android-project-arg=pharmacienTargetSdk=36
           manifeste=$(find build/app/intermediates -path '*merged_manifest*' -path '*elease*' -name AndroidManifest.xml | head -1)
           grep -q 'android:targetSdkVersion="36"' "$manifeste" || { echo "::error title=Build Google Play::targetSdk 36 non appliqué"; exit 1; }
+          # 3.20.1 : minSdk 24 (protection automatique Play ; la Play Console refuse un bundle en 21).
+          grep -q 'android:minSdkVersion="24"' "$manifeste" || { echo "::error title=Build Google Play::minSdk 24 non appliqué ($(grep -o 'android:minSdkVersion="[0-9]*"' "$manifeste" | head -1))"; exit 1; }
           [ -s build/app/outputs/bundle/release/app-release.aab ] || { echo "::error title=Build Google Play::App Bundle absent"; exit 1; }
-          echo "::notice title=Build Google Play::App Bundle targetSdk 36 construit (signé debug, contrôle seulement)"
+          echo "::notice title=Build Google Play::App Bundle targetSdk 36 / minSdk 24 construit (signé debug, contrôle seulement)"
 
       - uses: actions/upload-artifact@v4
         with:

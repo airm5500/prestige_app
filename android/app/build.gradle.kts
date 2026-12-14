@@ -37,6 +37,13 @@ val motDePasseCle = reglageCle("ANDROID_KEY_PASSWORD", "keyPassword")
 // Inventaire (propriété prestinvTargetSdk).
 val apiCiblePlay: Int? = (findProperty("pharmacienTargetSdk") as String?)?.trim()?.toIntOrNull()
 
+// 3.20.1 — SDK MINIMUM. La protection automatique Play (Play Integrity, activée par Google à l'import) exige minSdk 24
+// (Android 7.0) : un App Bundle en minSdk 21 est refusé dans la Play Console (« La protection automatique Play nécessite
+// le SDK 24 ou version ultérieure »). SEUL le build Google Play (propriété pharmacienTargetSdk présente) passe à 24 ;
+// les APK construits sur le PC du pharmacien (terminaux Sunmi) et par ci.yml gardent 21, comme avant
+// (docs/NOTE_VERSION_3.20.1.md). Aucun greffon ni code de l'application n'exige moins de 24.
+val sdkMinimumPlay = 24
+
 android {
     namespace = "com.example.prestige_app"
     compileSdk = apiCiblePlay ?: 35
@@ -55,7 +62,7 @@ android {
 
     defaultConfig {
         applicationId = "com.dici.prestige_app"
-        minSdk = 21 // Recommandé
+        minSdk = if (apiCiblePlay != null) sdkMinimumPlay else 21 // 3.20.1 : 24 pour Google Play, 21 pour les APK
         targetSdk = apiCiblePlay ?: flutter.targetSdkVersion
         // Une seule source pour le numéro de version : `version:` de pubspec.yaml (nom + numéro de build).
         versionCode = flutter.versionCode

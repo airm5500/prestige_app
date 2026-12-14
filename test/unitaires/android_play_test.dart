@@ -2,7 +2,8 @@
 //  - signature : clé d'envoi lue dans les variables d'environnement puis android/key.properties (jamais commité) ;
 //    repli sur la clé DEBUG avec un avertissement quand elle manque (builds locaux du pharmacien et CI sans secrets
 //    inchangés) ;
-//  - exigences Play : targetSdk / compileSdk 36, permissions de stockage limitées à Android 12 ;
+//  - exigences Play : targetSdk / compileSdk 36, minSdk 24 (3.20.1, protection automatique Play) pour le seul build
+//    Google Play (APK : minSdk 21), permissions de stockage limitées à Android 12 ;
 //  - workflow play.yml : conventions communes aux 4 applications (noms des secrets, android/DEMANDE_PLAY), aucun
 //    secret affiché, action d'envoi épinglée par SHA, piste « internal », repli « draft », nettoyage ;
 //  - l'APK de ci.yml reste produit comme avant.
@@ -58,6 +59,22 @@ void main() {
       expect(ci, contains('flutter build appbundle --release --android-project-arg=pharmacienTargetSdk=36'), reason: 'AAB de contrôle sans clé');
       expect(ci, contains('android:targetSdkVersion="35"'), reason: 'l\'APK est contrôlé à 35');
       expect(RegExp(r'run: flutter build apk --release\n').hasMatch(ci), isTrue, reason: 'APK construit sans la propriété');
+    });
+
+    // 3.20.1 : la Play Console refuse un App Bundle en minSdk 21 (« La protection automatique Play nécessite le SDK 24
+    // ou version ultérieure ») ; les APK (PC du pharmacien, Sunmi, ci.yml) gardent 21.
+    test('SDK minimum 24 pour le SEUL build Google Play (pharmacienTargetSdk) ; APK : 21 comme avant', () {
+      final sansCommentaires = gradle.replaceAll(RegExp(r'//.*'), '');
+      expect(sansCommentaires, contains('val sdkMinimumPlay = 24'));
+      final minSdk = RegExp(r'^\s*minSdk\s*=.*$', multiLine: true).allMatches(sansCommentaires).map((m) => m.group(0)!.trim()).toList();
+      expect(minSdk, ['minSdk = if (apiCiblePlay != null) sdkMinimumPlay else 21'],
+          reason: 'une seule affectation, conditionnée au build Google Play');
+      expect(sansCommentaires, isNot(contains('flutter.minSdkVersion')));
+      final play = lire('.github/workflows/play.yml');
+      final ci = lire('.github/workflows/ci.yml');
+      expect(play, contains(r'[ "$min" -lt 24 ]'), reason: 'play.yml contrôle minSdk ≥ 24 sur le manifeste fusionné');
+      expect(ci, contains('android:minSdkVersion="24"'), reason: 'AAB de contrôle à 24');
+      expect(ci, contains('android:minSdkVersion="21"'), reason: 'APK contrôlé à 21');
     });
 
     test('identifiant com.dici.prestige_app, version tirée de pubspec', () {
