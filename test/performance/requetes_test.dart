@@ -87,18 +87,20 @@ void main() {
   //  A : chiffres du jour (GET /recap/dashboard) et présence de l'équipe (GET /rh/presence) = 2 ; alertes : AUCUNE
   //  (comptées seulement sur ⟳) ; B et C : aucun chiffre chargé = 0 ; ancienne interface : 0.
   //  3.10.0 : menus en pages (rubrique, 6 tuiles) et icônes illustrées (P4, embarquées) : aucune requête de plus.
+  //  3.21.0 : + 1 partout : profil de la messagerie (GET /messages-internes/profil), lu une fois par session ; le
+  //  faux serveur n'a pas de messagerie : rien d'autre n'est appelé.
   for (final (String nom, Presentation p, int plafond, AffichageMenus affichage, StyleIcones? style) in [
-    ('A · Tableau de bord', Presentation.tableauDeBord, 4, AffichageMenus.unePage, StyleIcones.actuel),
-    ('B · Compact', Presentation.compact, 2, AffichageMenus.unePage, StyleIcones.actuel),
-    ('C · Guidé', Presentation.guide, 2, AffichageMenus.unePage, StyleIcones.actuel),
-    ('A · 6 tuiles par page, P4', Presentation.tableauDeBord, 4, AffichageMenus.parSix, StyleIcones.p4),
-    ('B · une rubrique par page, P4', Presentation.compact, 2, AffichageMenus.parRubrique, StyleIcones.p4),
-    ('A · défaut 3.10.1 (P4 jamais choisi)', Presentation.tableauDeBord, 4, AffichageMenus.unePage, null),
+    ('A · Tableau de bord', Presentation.tableauDeBord, 5, AffichageMenus.unePage, StyleIcones.actuel),
+    ('B · Compact', Presentation.compact, 3, AffichageMenus.unePage, StyleIcones.actuel),
+    ('C · Guidé', Presentation.guide, 3, AffichageMenus.unePage, StyleIcones.actuel),
+    ('A · 6 tuiles par page, P4', Presentation.tableauDeBord, 5, AffichageMenus.parSix, StyleIcones.p4),
+    ('B · une rubrique par page, P4', Presentation.compact, 3, AffichageMenus.parRubrique, StyleIcones.p4),
+    ('A · défaut 3.10.1 (P4 jamais choisi)', Presentation.tableauDeBord, 5, AffichageMenus.unePage, null),
     // 3.11.0 : tableau de bord (défaut) : une requête par carte. 3.16.0 : les 8 cartes sont lues en parallèle dès
     // l'ouverture (même celles sous l'écran), une fois chacune : 8 cartes + connexion + officine.
     // 3.17.0 : + 1 essai de /tableau-bord/tva (demande 68) tant que le serveur ne l'a pas (404 retenu pour la session,
     // sans vérification /officine) ; sur un serveur à jour, /tvas n'est plus lue (10 de nouveau).
-    ('Tableau de bord (défaut 3.11.0)', Presentation.tableauPrestige, 11, AffichageMenus.unePage, null),
+    ('Tableau de bord (défaut 3.11.0)', Presentation.tableauPrestige, 12, AffichageMenus.unePage, null),
   ]) {
     testWidgets('connexion + accueil $nom : plafond $plafond requêtes', (tester) async {
       telephone(tester);
@@ -137,12 +139,13 @@ void main() {
     });
   }
 
-  testWidgets('connexion + accueil d\'origine (ancienne interface) : plafond 2 requêtes', (tester) async {
+  // 3.21.0 : + 1 (profil de la messagerie).
+  testWidgets('connexion + accueil d\'origine (ancienne interface) : plafond 3 requêtes', (tester) async {
     telephone(tester);
     preparerTelephone(serveur);
     await jusquConnexion(tester);
     final rs = await compter(serveur, () => seConnecter(tester, find.byType(HomeScreen)));
-    mesurer('Requêtes — connexion + accueil d\'origine', rs.length, seuil: 2, unite: 'requêtes', detail: detailRequetes(rs));
+    mesurer('Requêtes — connexion + accueil d\'origine', rs.length, seuil: 3, unite: 'requêtes', detail: detailRequetes(rs));
     await fermerApplication(tester);
   });
 

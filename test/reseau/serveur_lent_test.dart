@@ -146,6 +146,8 @@ void main() {
         telephone(tester);
         serveur.quand(AppConstants.authEndpoint, ReponseFausse.json(DonneesFictives.utilisateur(),
             entetes: {'set-cookie': 'JSESSIONID=fictif-lent; Path=/prestige; HttpOnly'}).apres(d), methode: 'POST');
+        // 3.21.0 : session de la connexion scriptée reconnue (l'accueil lit le profil de la messagerie, route privée).
+        serveur.accepterSession('JSESSIONID=fictif-lent');
         await lancerApplication(tester);
         await seConnecterSansAttendre(tester);
         await attendreServeurLent(tester, d, 'Connexion', pendant: () async {
@@ -163,6 +165,8 @@ void main() {
         preparerTelephone(serveur);
         serveur.quand(AppConstants.authEndpoint, ReponseFausse.json(DonneesFictives.utilisateur(),
             entetes: {'set-cookie': 'JSESSIONID=fictif-lent; Path=/prestige; HttpOnly'}).apres(d), methode: 'POST');
+        // 3.21.0 : session de la connexion scriptée reconnue (l'accueil lit le profil de la messagerie, route privée).
+        serveur.accepterSession('JSESSIONID=fictif-lent');
         await lancerApplication(tester);
         await seConnecterSansAttendre(tester);
         await attendreServeurLent(tester, d, 'Connexion d\'origine', pendant: () async {

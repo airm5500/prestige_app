@@ -18,6 +18,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../messagerie/conversations_screen.dart';
+import '../messagerie/messagerie.dart';
 import '../presences/droits_rh.dart';
 import '../presences/presences_modeles.dart';
 import '../presences/presences_screen.dart';
@@ -242,7 +244,8 @@ class _AccueilNouveauState extends State<AccueilNouveau> {
   @override
   // 3.20.0 : les droits RH appris pendant la session (menu « Ressources humaines ») redessinent aussi l'accueil.
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([ProfilAcces.utilisateur, DroitsRh.gerer]),
+        // 3.21.0 : la messagerie révélée par le serveur (menu « Messages ») aussi.
+        listenable: Listenable.merge([ProfilAcces.utilisateur, DroitsRh.gerer, Messagerie.instance.disponible]),
         builder: (context, _) => ListenableBuilder(listenable: ApparenceAccueilPrefs.ecoute, builder: (context, _) => _construire(context)),
       );
 
@@ -537,6 +540,7 @@ class _AccueilTableauDeBord extends StatelessWidget {
                   fondIcone: a.pastille,
                   fond: a.fond,
                   illustration: style.illustre ? illustrationMenu(m.titre) : null,
+                  pastilleMessages: m.messagerie,
                   onTap: () => ouvrirModule(context, m));
             }),
         ]);
@@ -707,6 +711,7 @@ LigneMenu ligneMenuModule(BuildContext context, MenuModule m, StyleIcones style)
     fondIcone: a.pastille,
     fond: a.fond,
     illustration: style.illustre ? illustrationMenu(m.titre) : null,
+    pastilleMessages: m.messagerie,
     onTap: () => ouvrirModule(context, m),
   );
 }
@@ -904,7 +909,13 @@ class QuestionScreen extends StatelessWidget {
         for (final m in menus)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: GrandeCarte(icone: m.icone, fond: question.fond, titre: m.titre, sousTitre: m.sousTitre, onTap: () => ouvrirModule(context, m)),
+            child: GrandeCarte(
+                icone: m.icone,
+                fond: question.fond,
+                titre: m.titre,
+                sousTitre: m.sousTitre,
+                pastilleMessages: m.messagerie,
+                onTap: () => ouvrirModule(context, m)),
           ),
       ]),
     );
@@ -945,10 +956,12 @@ class OngletEquipe extends StatelessWidget {
 
   // 3.20.0 : redessiné quand le serveur révèle les droits RH (menu « Ressources humaines »).
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool?>(valueListenable: DroitsRh.gerer, builder: (context, _, __) => _construire(context));
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: Listenable.merge([DroitsRh.gerer, Messagerie.instance.disponible]), builder: (context, _) => _construire(context));
 
   Widget _construire(BuildContext context) {
     final menus = menusVisibles(context.watch<HomeSettingsProvider>());
+    final messages = menus.any((m) => m.messagerie); // 3.21.0
     final presences = menus.any((m) => m.titre == 'Présences');
     final journal = menus.any((m) => m.titre == 'Fichier Journal');
     final rh = menus.any((m) => m.titre == TextesRh.titreMenu); // 3.20.0
@@ -957,6 +970,22 @@ class OngletEquipe extends StatelessWidget {
       const EnTeteNavy(titre: 'Équipe', sousTitre: 'Présences, retards et journal', retour: false),
       Expanded(
         child: ListView(padding: const EdgeInsets.all(16), children: [
+          if (messages) ...[
+            CarteSection(
+              titre: TextesMessagerie.titreMenu,
+              icone: Icons.chat_bubble_outline,
+              padding: const EdgeInsets.fromLTRB(0, 14, 0, 4),
+              enfants: [
+                LigneMenu(
+                    key: const Key('equipe_messages'),
+                    icone: Icons.chat_bubble_outline,
+                    titre: TextesMessagerie.titreMenu,
+                    sousTitre: TextesMessagerie.sousTitreMenu,
+                    pastilleMessages: true,
+                    onTap: () => ouvrir(const ConversationsScreen())),
+              ],
+            ),
+          ],
           if (presences)
             CarteSection(
               titre: 'Présences',
@@ -1007,7 +1036,7 @@ class OngletEquipe extends StatelessWidget {
                     onTap: () => ouvrir(const FichierJournalNouveau())),
               ],
             ),
-          if (!presences && !journal && !rh)
+          if (!presences && !journal && !rh && !messages)
             const Text('Aucun menu « Équipe » activé (Réglages › Personnaliser l\'accueil).', style: TextStyle(color: Charte.gris)),
         ]),
       ),

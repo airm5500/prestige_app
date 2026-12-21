@@ -263,9 +263,11 @@ class ApiService {
     await CookieSecurise.instance.effacer();
   }
 
-  Map<String, String> _getHeaders() {
+  /// [entetes] : en-têtes propres à un appel (3.21.0, messagerie : `X-Client-Ref`, `X-Appareil`), jamais journalisés.
+  Map<String, String> _getHeaders([Map<String, String>? entetes]) {
     final headers = <String, String>{
       'Content-Type': 'application/json; charset=UTF-8',
+      ...?entetes,
     };
     if (_sessionCookie != null) {
       headers['Cookie'] = _sessionCookie!;
@@ -288,13 +290,14 @@ class ApiService {
   /// de `onSessionInvalid`.
   static VoidCallback? surSessionExpiree;
 
-  Future<Map<String, dynamic>> post(BuildContext context, String endpoint, Map<String, dynamic> body, {VoidCallback? onSessionInvalid}) async {
+  Future<Map<String, dynamic>> post(BuildContext context, String endpoint, Map<String, dynamic> body,
+      {VoidCallback? onSessionInvalid, Map<String, String>? entetes}) async {
     if (ModeDemo.bloquee('POST', endpoint)) throw ModeDemo.refuser();
     final ipProvider = Provider.of<IpConfigProvider>(context, listen: false);
     final url = Uri.parse('${ipProvider.activeBaseUrl}$endpoint');
     JournalApp.debug(JournalApp.requete('POST', url));
 
-    final response = await _envoyer(() => client.post(url, headers: _getHeaders(), body: jsonEncode(body)), delaiPost);
+    final response = await _envoyer(() => client.post(url, headers: _getHeaders(entetes), body: jsonEncode(body)), delaiPost);
     if (endpoint == AppConstants.authEndpoint && response.headers['set-cookie'] != null) {
       await setSessionCookie(response.headers['set-cookie']!);
     }
@@ -311,7 +314,11 @@ class ApiService {
   /// 3.17.1 : [annulation] (facultatif) : quand ce futur se termine, la requête est ABANDONNÉE pour de bon (connexion
   /// fermée par le client HTTP, http.AbortableRequest) et l'appel échoue avec [ApiLoadException.annulee].
   Future<dynamic> get(BuildContext context, String endpoint,
-      {Map<String, String>? queryParams, VoidCallback? onSessionInvalid, Duration? delai, Future<void>? annulation}) async {
+      {Map<String, String>? queryParams,
+      VoidCallback? onSessionInvalid,
+      Duration? delai,
+      Future<void>? annulation,
+      Map<String, String>? entetes}) async {
     if (ModeDemo.bloquee('GET', endpoint)) throw ModeDemo.refuser();
     final ipProvider = Provider.of<IpConfigProvider>(context, listen: false);
     var uri = Uri.parse('${ipProvider.activeBaseUrl}$endpoint');
@@ -321,7 +328,7 @@ class ApiService {
     }
     JournalApp.debug(JournalApp.requete('GET', uri));
     final response = await _envoyer(
-        () => annulation == null ? client.get(uri, headers: _getHeaders()) : _getAnnulable(uri, annulation), delai ?? delaiGet);
+        () => annulation == null ? client.get(uri, headers: _getHeaders(entetes)) : _getAnnulable(uri, annulation), delai ?? delaiGet);
     return _verifier404(ipProvider.activeBaseUrl, endpoint, () => _handleResponse(response, onSessionInvalid));
   }
 
@@ -531,7 +538,8 @@ class ApiService {
   /// serveur 68 → api/v3/tvas). Leur 404 veut dire « serveur pas encore à jour » : aucune vérification /officine (le
   /// repli, s'il répond 404 à son tour, fait la vérification).
   /// 3.17.1 : /tableau-bord/version (routes annoncées) : lue en arrière-plan, son échec ne conclut rien.
-  static const routesSondees = {'/tableau-bord/tva', '/tableau-bord/version'};
+  /// 3.21.0 : /messages-internes/profil (messagerie) : un 404 veut dire « serveur sans messagerie » (menu masqué).
+  static const routesSondees = {'/tableau-bord/tva', '/tableau-bord/version', '/messages-internes/profil'};
 
   static const routesToujoursPresentes = {AppConstants.authEndpoint, AppConstants.officineEndpoint, '/licence/find'};
 
@@ -585,9 +593,13 @@ class ApiService {
         throw const ApiLoadException(ApiLoadException.messageReponse, nature: NatureErreur.reponse);
       }
       // Certains services répondent 200 avec success:false « Veuillez vous connecter ».
+      // 3.21.0 : la messagerie (MessagesInternesRessource) signale une session absente par 200 {success:false,
+      // deconnecte:true} : même traitement qu'un 401.
       if (decodedBody is Map &&
           decodedBody['success'] == false &&
-          (decodedBody['message'] == 'Veuillez vous connecter' || decodedBody['msg'] == 'Veuillez vous connecter')) {
+          (decodedBody['deconnecte'] == true ||
+              decodedBody['message'] == 'Veuillez vous connecter' ||
+              decodedBody['msg'] == 'Veuillez vous connecter')) {
         _sessionExpiree(onSessionInvalid);
       }
       return decodedBody;

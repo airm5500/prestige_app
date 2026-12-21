@@ -5,6 +5,7 @@
 // ses routes (tableau-bord/version) sans « tva » n'est jamais essayé → retour à 10 / 8 dès la connexion suivante.
 // Première connexion sur un serveur jamais vu : 11 / 9 au plus (essai, ou lecture unique de tableau-bord/version
 // après le succès de /tableau-bord/tva sur un serveur récent).
+// 3.21.0 : + 1 à chaque connexion (profil de la messagerie, GET /messages-internes/profil, hors cartes) : 12 / 11.
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -28,7 +29,11 @@ final serveur = FauxServeurPrestige();
 
 /// Requêtes des cartes (hors connexion, officine, licence).
 List<RequeteRecue> cartes(List<RequeteRecue> rs) =>
-    rs.where((r) => r.chemin != '/officine' && r.chemin != '/licence/find' && r.chemin != AppConstants.authEndpoint).toList();
+    rs.where((r) => r.chemin != '/officine' && r.chemin != '/licence/find' && r.chemin != AppConstants.authEndpoint && r.chemin != _profilMessagerie)
+        .toList();
+
+/// 3.21.0 : profil de la messagerie, lu une fois par session (+ 1 requête à chaque connexion ; pas une carte).
+const _profilMessagerie = '/messages-internes/profil';
 
 void main() {
   setUpAll(() async {
@@ -50,10 +55,10 @@ void main() {
 
   for (final (v, routes, nom, premiere, suivante) in [
     // (serveur, routes annoncées, nom, plafond 1re connexion, plafond connexion suivante) — connexion + accueil
-    (ServeurOfficine.ancien, null, 'ancien', 11, 10),
-    (ServeurOfficine.initial, null, '67/68 initial', 11, 10),
-    (ServeurOfficine.retour, null, '67/68 + retour', 11, 10),
-    (ServeurOfficine.retour, ['ca-credit'], 'annonce ses routes sans « tva »', 11, 10),
+    (ServeurOfficine.ancien, null, 'ancien', 12, 11),
+    (ServeurOfficine.initial, null, '67/68 initial', 12, 11),
+    (ServeurOfficine.retour, null, '67/68 + retour', 12, 11),
+    (ServeurOfficine.retour, ['ca-credit'], 'annonce ses routes sans « tva »', 12, 11),
   ]) {
     testWidgets('connexion + accueil, serveur $nom : 1re connexion ≤ $premiere, suivante ≤ $suivante requêtes', (tester) async {
       telephone(tester);
@@ -61,14 +66,14 @@ void main() {
       installer(v, routes: routes);
       final rs1 = await connexion(tester);
       mesurer('Requêtes — connexion + accueil, serveur $nom (1re connexion)', rs1.length, seuil: premiere, unite: 'requêtes', detail: detailRequetes(rs1));
-      mesurer('Requêtes des cartes, serveur $nom (1re connexion)', cartes(rs1).length, seuil: premiere - 2, unite: 'requêtes', detail: detailRequetes(cartes(rs1)));
+      mesurer('Requêtes des cartes, serveur $nom (1re connexion)', cartes(rs1).length, seuil: premiere - 3, unite: 'requêtes', detail: detailRequetes(cartes(rs1)));
       await fermerApplication(tester);
 
       // Connexion suivante, même appareil (préférences gardées), nouvelle session.
       installer(v, routes: routes);
       final rs2 = await connexion(tester);
       mesurer('Requêtes — connexion + accueil, serveur $nom (connexion suivante)', rs2.length, seuil: suivante, unite: 'requêtes', detail: detailRequetes(rs2));
-      mesurer('Requêtes des cartes, serveur $nom (connexion suivante)', cartes(rs2).length, seuil: suivante - 2, unite: 'requêtes', detail: detailRequetes(cartes(rs2)));
+      mesurer('Requêtes des cartes, serveur $nom (connexion suivante)', cartes(rs2).length, seuil: suivante - 3, unite: 'requêtes', detail: detailRequetes(cartes(rs2)));
       expect(serveur.recues(RoutesServeur.route), isEmpty, reason: 'tableau-bord/version lue une fois au plus par serveur');
       if (v == ServeurOfficine.ancien || routes != null) {
         expect(serveur.recues('/tableau-bord/tva'), isEmpty, reason: 'aucun essai inutile');
@@ -94,21 +99,21 @@ void main() {
 
     sansSession();
     final rs1 = await connexion(tester);
-    mesurer('Requêtes — connexion + accueil, version sans session (1re connexion)', rs1.length, seuil: 11, unite: 'requêtes', detail: detailRequetes(rs1));
+    mesurer('Requêtes — connexion + accueil, version sans session (1re connexion)', rs1.length, seuil: 12, unite: 'requêtes', detail: detailRequetes(rs1));
     mesurer('Requêtes des cartes, version sans session (1re connexion)', cartes(rs1).length, seuil: 9, unite: 'requêtes', detail: detailRequetes(cartes(rs1)));
     expect(serveur.recues(RoutesServeur.route), hasLength(1));
     await fermerApplication(tester);
 
     installer(ServeurOfficine.retour);
     final rs2 = await connexion(tester);
-    mesurer('Requêtes — connexion + accueil, version relue (connexion suivante)', rs2.length, seuil: 11, unite: 'requêtes', detail: detailRequetes(rs2));
+    mesurer('Requêtes — connexion + accueil, version relue (connexion suivante)', rs2.length, seuil: 12, unite: 'requêtes', detail: detailRequetes(rs2));
     mesurer('Requêtes des cartes, version relue (connexion suivante)', cartes(rs2).length, seuil: 9, unite: 'requêtes', detail: detailRequetes(cartes(rs2)));
     expect(serveur.recues(RoutesServeur.route), hasLength(1), reason: 'rien n\'était retenu : relue une fois');
     await fermerApplication(tester);
 
     installer(ServeurOfficine.retour);
     final rs3 = await connexion(tester);
-    mesurer('Requêtes — connexion + accueil, version connue (3e connexion)', rs3.length, seuil: 10, unite: 'requêtes', detail: detailRequetes(rs3));
+    mesurer('Requêtes — connexion + accueil, version connue (3e connexion)', rs3.length, seuil: 11, unite: 'requêtes', detail: detailRequetes(rs3));
     mesurer('Requêtes des cartes, version connue (3e connexion)', cartes(rs3).length, seuil: 8, unite: 'requêtes', detail: detailRequetes(cartes(rs3)));
     expect(serveur.recues(RoutesServeur.route), isEmpty);
     await fermerApplication(tester);
@@ -126,7 +131,7 @@ void main() {
           racine: {'routes': ['ca-credit']}
         })));
     final rs = await compter(serveur, () => seConnecter(tester, find.byType(AccueilNouveau)));
-    mesurer('Requêtes — connexion + accueil, routes annoncées sans « tva »', rs.length, seuil: 10, unite: 'requêtes', detail: detailRequetes(rs));
+    mesurer('Requêtes — connexion + accueil, routes annoncées sans « tva »', rs.length, seuil: 11, unite: 'requêtes', detail: detailRequetes(rs));
     mesurer('Requêtes des cartes, routes annoncées sans « tva »', cartes(rs).length, seuil: 8, unite: 'requêtes', detail: detailRequetes(cartes(rs)));
     expect(serveur.recues('/tableau-bord/tva'), isEmpty);
     await fermerApplication(tester);

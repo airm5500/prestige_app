@@ -391,8 +391,10 @@ void main() {
       expect(proposes, contains('Suivi Péremption'));
       ProfilAcces.utilisateur.value = utilisateur('dashboard');
       expect([for (final m in menusAutorises()) m.titre], containsAll(nouveaux));
-      // 3.11.0 : « Evolution Stock » est dans la Valorisation pour le responsable (seul menu en moins).
-      expect(menusAutorises(), hasLength(menusModules.length - 1));
+      // 3.11.0 : « Evolution Stock » est dans la Valorisation pour le responsable. 3.21.0 : « Messages » n'est proposé
+      // que si le serveur a la messagerie (aucun profil de messagerie lu ici).
+      expect(menusAutorises(), hasLength(menusModules.length - 2));
+      expect([for (final m in menusAutorises()) m.titre], isNot(contains('Messages')));
       expect([for (final m in menusAutorises()) m.titre], isNot(contains('Evolution Stock')));
     });
 

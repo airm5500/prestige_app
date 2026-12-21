@@ -39,7 +39,10 @@ class RequeteRecue {
   final String? cookie;
   final String corps;
 
-  const RequeteRecue(this.methode, this.chemin, this.versionApi, this.parametres, this.cookie, this.corps);
+  /// En-têtes reçus, noms en minuscules (3.21.0 : `x-client-ref`, `x-appareil` de la messagerie).
+  final Map<String, String> entetes;
+
+  const RequeteRecue(this.methode, this.chemin, this.versionApi, this.parametres, this.cookie, this.corps, {this.entetes = const {}});
 
   /// Corps JSON décodé (POST).
   dynamic get json => corps.isEmpty ? null : jsonDecode(corps);
@@ -177,6 +180,13 @@ class ServeurFictif {
   /// Toutes les sessions deviennent invalides (session expirée côté serveur).
   void expirerSessions() => _sessions.clear();
 
+  /// La requête porte une session valide (3.21.0 : routes qui contrôlent elles-mêmes la session, comme la messagerie
+  /// du serveur, qui répond 200 {deconnecte:true}).
+  bool sessionValide(RequeteRecue r) => !controlerSession || _sessions.contains(r.sessionEnvoyee);
+
+  /// Tests : [cookie] (« JSESSIONID=… ») devient une session valide (connexion scriptée par une route de test).
+  void accepterSession(String cookie) => _sessions.add(cookie);
+
   /// Remet à zéro le journal des requêtes.
   void oublierRequetes() => requetes.clear();
 
@@ -245,7 +255,8 @@ class ServeurFictif {
   /// vrai serveur ([demarrer] + http.Client()).
   http.Client clientMemoire() => MockClient((req) async {
         if (coupe) throw const SocketException('Connection refused');
-        final r = await repondre(req.method, req.url, req.headers['cookie'], req.body);
+        final r = await repondre(req.method, req.url, req.headers['cookie'], req.body,
+            entetes: {for (final e in req.headers.entries) e.key.toLowerCase(): e.value});
         if (r.jamais) return Completer<http.Response>().future;
         if (r.delai > Duration.zero) await Future<void>.delayed(r.delai);
         // Même exception que le client HTTP réel (IOClient) quand la connexion se ferme avant / pendant le corps.
@@ -256,10 +267,10 @@ class ServeurFictif {
       });
 
   /// Réponse du faux serveur à une requête (commune au serveur réseau et au client en mémoire).
-  Future<ReponseFausse> repondre(String methode, Uri uri, String? cookie, String corps) async {
+  Future<ReponseFausse> repondre(String methode, Uri uri, String? cookie, String corps, {Map<String, String> entetes = const {}}) async {
     final m = RegExp('^/$application/api/(v1|v3)(/.*)\$').firstMatch(uri.path);
     if (m == null) return ReponseFausse.introuvable();
-    final requete = RequeteRecue(methode, Uri.decodeComponent(m.group(2)!), m.group(1)!, uri.queryParameters, cookie, corps);
+    final requete = RequeteRecue(methode, Uri.decodeComponent(m.group(2)!), m.group(1)!, uri.queryParameters, cookie, corps, entetes: entetes);
     if (journaliser) requetes.add(requete);
     final publique = routesPubliques.any((p) => requete.chemin.startsWith(p));
     if (controlerSession && !publique && !_sessions.contains(requete.sessionEnvoyee)) {

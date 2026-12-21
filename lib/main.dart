@@ -20,6 +20,7 @@ import 'services/api_service.dart';
 import 'package:prestige_app/providers/licence_provider.dart';
 import 'package:prestige_app/screens/licence_registration_screen.dart';
 import 'interface_version.dart';
+import 'messagerie/veille_messagerie.dart';
 import 'nouvelle_interface/charte.dart';
 import 'nouvelle_interface/icones_illustrees.dart';
 import 'ui/taille_ecran.dart';
@@ -330,7 +331,8 @@ class AuthWrapper extends StatelessWidget {
                   return const SplashScreen(etape: EtapeChargement.serveur);
                 }
                 if (auth.isLoggedIn) {
-                  return InterfaceVersion.home(nouvelle: InterfaceVersion.nouvelle(context));
+                  // 3.21.0 : veille de la messagerie (profil, interrogation au premier plan, bandeaux) pendant la session.
+                  return VeilleMessagerie(child: InterfaceVersion.home(nouvelle: InterfaceVersion.nouvelle(context)));
                 } else {
                   return const LoginScreen();
                 }

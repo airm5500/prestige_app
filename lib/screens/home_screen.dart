@@ -44,6 +44,10 @@ import 'package:prestige_app/screens/visualisation_bl_screen.dart';
 import 'recap_caisse_screen.dart';
 // Module Présences (ajout : les menus existants sont inchangés).
 import '../presences/presences_screen.dart';
+// Messagerie entre collègues (3.21.0).
+import '../messagerie/conversations_screen.dart';
+import '../messagerie/messagerie.dart';
+import '../messagerie/pastille_messages.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -139,6 +143,18 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text("Prestige Mobile - v3"),
         actions: [
+          // 3.21.0 : messagerie entre collègues (si le serveur l'a), avec la pastille des non-lus.
+          ValueListenableBuilder<bool?>(
+            valueListenable: Messagerie.instance.disponible,
+            builder: (context, dispo, _) => dispo != true
+                ? const SizedBox.shrink()
+                : IconButton(
+                    key: const Key('accueil_messages'),
+                    tooltip: TextesMessagerie.titreMenu,
+                    icon: const PastilleNonLus(child: Icon(Icons.chat_bubble_outline)),
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConversationsScreen())),
+                  ),
+          ),
           Tooltip(
             message: ipProvider.useLocalIp ? 'Passer en mode Distant' : 'Passer en mode Local',
             child: Switch(

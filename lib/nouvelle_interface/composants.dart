@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'charte.dart';
+import '../messagerie/pastille_messages.dart';
 import 'icones_illustrees.dart';
 
 /// En-tête bleu nuit aux coins inférieurs arrondis (NavyHeader de vente_app), sous la barre d'état.
@@ -320,6 +321,9 @@ class IconeMenu extends StatelessWidget {
   }
 }
 
+/// 3.21.0 : [icone] avec la pastille des messages non lus si [pastille].
+Widget _avecPastille(bool pastille, Widget icone) => pastille ? PastilleNonLus(child: icone) : icone;
+
 /// Tuile de menu (présentation A) : icône et titre sur carte blanche. [couleurIcone], [fondIcone], [fond] : style
 /// des icônes choisi (apparence_accueil.dart ; par défaut, l'apparence d'origine).
 class TuileMenu extends StatelessWidget {
@@ -332,6 +336,9 @@ class TuileMenu extends StatelessWidget {
 
   /// Icône illustrée (style P4) ; null : icône Material.
   final String? illustration;
+
+  /// 3.21.0 : pastille des messages non lus sur l'icône (menu « Messages »).
+  final bool pastilleMessages;
   const TuileMenu(
       {super.key,
       required this.icone,
@@ -340,7 +347,8 @@ class TuileMenu extends StatelessWidget {
       this.couleurIcone = Charte.navy,
       this.fondIcone = Charte.bleuClair,
       this.fond = Charte.blanc,
-      this.illustration});
+      this.illustration,
+      this.pastilleMessages = false});
 
   @override
   Widget build(BuildContext context) => Container(
@@ -359,7 +367,7 @@ class TuileMenu extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  IconeMenu(icone, fond: fondIcone, couleur: couleurIcone, illustration: illustration),
+                  _avecPastille(pastilleMessages, IconeMenu(icone, fond: fondIcone, couleur: couleurIcone, illustration: illustration)),
                   const SizedBox(height: 6),
                   Text(titre,
                       textAlign: TextAlign.center,
@@ -402,6 +410,9 @@ class LigneMenu extends StatelessWidget {
 
   /// Icône illustrée (style P4) ; null : icône Material.
   final String? illustration;
+
+  /// 3.21.0 : pastille des messages non lus sur l'icône (menu « Messages »).
+  final bool pastilleMessages;
   const LigneMenu(
       {super.key,
       required this.icone,
@@ -412,7 +423,8 @@ class LigneMenu extends StatelessWidget {
       this.couleurIcone = Charte.navy,
       this.fondIcone = Charte.bleuClair,
       this.fond = Charte.blanc,
-      this.illustration});
+      this.illustration,
+      this.pastilleMessages = false});
 
   @override
   Widget build(BuildContext context) => Material(
@@ -424,7 +436,7 @@ class LigneMenu extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Charte.grisClair))),
             child: Row(children: [
-              IconeMenu(icone, taille: 34, fond: fondIcone, couleur: couleurIcone, illustration: illustration),
+              _avecPastille(pastilleMessages, IconeMenu(icone, taille: 34, fond: fondIcone, couleur: couleurIcone, illustration: illustration)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -446,7 +458,11 @@ class GrandeCarte extends StatelessWidget {
   final String titre;
   final String? sousTitre;
   final VoidCallback onTap;
-  const GrandeCarte({super.key, required this.icone, required this.fond, required this.titre, this.sousTitre, required this.onTap});
+
+  /// 3.21.0 : pastille des messages non lus sur l'icône (menu « Messages »).
+  final bool pastilleMessages;
+  const GrandeCarte(
+      {super.key, required this.icone, required this.fond, required this.titre, this.sousTitre, required this.onTap, this.pastilleMessages = false});
 
   @override
   Widget build(BuildContext context) => Container(
@@ -463,7 +479,7 @@ class GrandeCarte extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Row(children: [
-                IconeMenu(icone, taille: 46, fond: fond),
+                _avecPastille(pastilleMessages, IconeMenu(icone, taille: 46, fond: fond)),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

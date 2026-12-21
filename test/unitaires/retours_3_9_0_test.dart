@@ -71,7 +71,8 @@ void main() {
       expect(titres, contains('Analyse Article'));
       expect(menusRetiresNouvelle, containsAll(['Fiche Article', 'Fournisseurs']));
       expect([for (final m in menusModules) if (m.ecran() is FicheArticleNouveau) m], isEmpty);
-      expect(menusModules, hasLength(38), reason: '3.15.0 : + Péremptions courtes ; 3.19.0 : + Évolution du CA ; 3.20.0 : + Ressources humaines');
+      expect(menusModules, hasLength(39),
+          reason: '3.15.0 : + Péremptions courtes ; 3.19.0 : + Évolution du CA ; 3.20.0 : + Ressources humaines ; 3.21.0 : + Messages');
     });
 
     test('ordre et menus masqués mémorisés : « Fiche Article » ignoré par la nouvelle interface, sans erreur', () async {

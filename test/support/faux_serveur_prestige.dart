@@ -82,7 +82,9 @@ class FauxServeurPrestige extends ServeurFictif {
     _enAttente.add(req);
     try {
       final corps = await utf8.decodeStream(req);
-      final reponse = await repondre(req.method, req.uri, req.headers.value('cookie'), corps);
+      final entetes = <String, String>{};
+      req.headers.forEach((nom, valeurs) => entetes[nom.toLowerCase()] = valeurs.join(', '));
+      final reponse = await repondre(req.method, req.uri, req.headers.value('cookie'), corps, entetes: entetes);
       if (reponse.jamais) return; // la connexion reste ouverte (fermée par arreter())
       if (reponse.delai > Duration.zero) await Future<void>.delayed(reponse.delai);
       if (reponse.coupee || reponse.tronquee) {

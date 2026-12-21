@@ -5,6 +5,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../demo/mode_demo.dart';
+import '../messagerie/messagerie.dart';
+import '../messagerie/messagerie_stockage.dart';
 import '../models/user_model.dart';
 import '../models/officine_model.dart';
 import '../nouvelle_interface/vague1/profil_acces.dart';
@@ -52,6 +54,8 @@ class AuthProvider with ChangeNotifier {
     // Migrations silencieuses vers le stockage sécurisé (cookie de session et mot de passe mémorisé).
     await _apiService.loadSessionCookie();
     await IdentifiantsSecurises.instance.migrer();
+    // 3.21.0 : messages non envoyés et brouillons de plus de 30 jours effacés du téléphone.
+    await StockageMessagerie.instance.purger();
     await _loadUserData();
     const minDuration = Duration(milliseconds: 2500);
     final elapsedTime = DateTime.now().difference(startTime);
@@ -100,6 +104,8 @@ class AuthProvider with ChangeNotifier {
         "password": password,
       });
       if (response['success'] == true) {
+        // 3.21.0 : nouvelle session de la messagerie (profil relu à l'accueil).
+        Messagerie.instance.nouvelleSession();
         _user = AppUser.fromJson(response);
         ProfilAcces.utilisateur.value = _user;
         _isLoggedIn = true;
@@ -181,6 +187,8 @@ class AuthProvider with ChangeNotifier {
       return;
     }
     JournalApp.debug('Déconnexion forcée (session invalide)');
+    // 3.21.0 : messagerie oubliée ; file d'envoi et brouillons effacés du téléphone.
+    Messagerie.instance.oublier();
     _user = null;
     ProfilAcces.utilisateur.value = null;
     _isLoggedIn = false;

@@ -18,6 +18,8 @@
 // pas modifiés : « Fiche Article » y garde sa place pour l'ancienne interface (menusRetiresNouvelle, HomeSettingsProvider.fusionnerOrdre).
 import 'package:flutter/material.dart';
 
+import '../messagerie/conversations_screen.dart';
+import '../messagerie/messagerie.dart';
 import '../presences/droits_rh.dart';
 import '../presences/presences_screen.dart';
 import '../providers/home_settings_provider.dart';
@@ -129,8 +131,12 @@ class MenuModule {
   /// (presences/droits_rh.dart) : visible quand le serveur l'a accordé ; pour l'administrateur et le pharmacien, aussi
   /// tant que le serveur n'a rien dit ; caché dès que le serveur l'a refusé.
   final bool droitRh;
+
+  /// 3.21.0 : menu « Messages » : visible seulement quand le serveur a la messagerie (`GET
+  /// messages-internes/profil` accepté, lib/messagerie/messagerie.dart), pour tous les profils ; pastille des non-lus.
+  final bool messagerie;
   const MenuModule(this.titre, this.sousTitre, this.icone, this.famille, this.question, this.ecran,
-      {this.responsables = false, this.inclusPourResponsables = false, this.droitRh = false});
+      {this.responsables = false, this.inclusPourResponsables = false, this.droitRh = false, this.messagerie = false});
 
   /// Format attendu par l'écran « Personnaliser l'accueil » (commun aux deux interfaces).
   Map<String, dynamic> get pourPersonnalisation => {'title': titre, 'icon': icone, 'color': Charte.navy};
@@ -232,10 +238,15 @@ final menusModules = <MenuModule>[
   // 3.20.0 (demande du pharmacien) : Présence du jour | Congés et absences (validation si le serveur le permet).
   MenuModule(TextesRh.titreMenu, 'Présence du jour, congés et absences', Icons.groups_outlined, Famille.equipe, Question.equipe,
       () => const RessourcesHumainesScreen(), droitRh: true),
+  // 3.21.0 : messagerie entre collègues (docs/serveur/CAHIER_MESSAGERIE_MOBILE_2026-12-21.md), tous les profils, si
+  // le serveur l'a.
+  MenuModule(TextesMessagerie.titreMenu, TextesMessagerie.sousTitreMenu, Icons.chat_bubble_outline, Famille.equipe, Question.equipe,
+      () => const ConversationsScreen(), messagerie: true),
 ];
 
 /// 3.20.0 : le compte peut voir [m].
 bool menuAutorise(MenuModule m, {required bool responsable}) {
+  if (m.messagerie) return Messagerie.instance.disponible.value == true; // 3.21.0
   if (m.droitRh) {
     final rh = DroitsRh.gerer.value;
     return rh == true || (responsable && rh != false);

@@ -75,6 +75,7 @@ Material du menu. Les icônes sont décoratives pour le lecteur d'écran (le tit
 | Fichier Journal | `carnet.png` | Notebook |
 | Présences | `badge.png` | Identification card |
 | Ressources humaines (3.20.0) | `equipe.png` | Health worker (Default), comme l'onglet Équipe |
+| Messages (3.21.0) | `memo.png` | Memo (déjà embarquée pour « Analyse Saisies BL », autre famille : aucun fichier ajouté) |
 
 ### Barre du bas
 
