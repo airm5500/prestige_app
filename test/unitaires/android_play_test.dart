@@ -85,8 +85,17 @@ void main() {
     test('permissions : Internet ; stockage seulement jusqu\'à Android 12 ; nom affiché', () {
       final manifeste = lire('android/app/src/main/AndroidManifest.xml');
       final permissions = RegExp(r'<uses-permission[^>]*android:name="([^"]+)"([^>]*)>').allMatches(manifeste).toList();
-      expect(permissions.map((m) => m.group(1)).toSet(),
-          {'android.permission.INTERNET', 'android.permission.WRITE_EXTERNAL_STORAGE', 'android.permission.READ_EXTERNAL_STORAGE'});
+      // 3.22.0 : + point de caisse à heures fixes (notification, alarme exacte accordée par l'utilisateur, reprise après
+      // redémarrage, veille bornée) ; liste toujours EXACTE (aucune autre permission, jamais USE_EXACT_ALARM).
+      expect(permissions.map((m) => m.group(1)).toSet(), {
+        'android.permission.INTERNET',
+        'android.permission.WRITE_EXTERNAL_STORAGE',
+        'android.permission.READ_EXTERNAL_STORAGE',
+        'android.permission.POST_NOTIFICATIONS',
+        'android.permission.SCHEDULE_EXACT_ALARM',
+        'android.permission.RECEIVE_BOOT_COMPLETED',
+        'android.permission.WAKE_LOCK',
+      });
       for (final m in permissions.where((m) => m.group(1)!.contains('EXTERNAL_STORAGE'))) {
         expect(m.group(2), contains('android:maxSdkVersion="32"'));
       }

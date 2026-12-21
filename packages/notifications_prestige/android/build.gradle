@@ -1,0 +1,20 @@
+// Greffon local notifications_prestige (3.22.0) : Java seulement, aucune dépendance (ni Kotlin, ni AndroidX) ;
+// le greffon Android (AGP) est celui de l'application (android/settings.gradle.kts).
+group 'com.dici.notifications_prestige'
+version '1.0'
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.dici.notifications_prestige'
+    compileSdk 35
+
+    defaultConfig {
+        minSdk 21
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}

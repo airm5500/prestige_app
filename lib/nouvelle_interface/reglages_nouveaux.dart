@@ -9,6 +9,7 @@
 //    icônes » (3.10.1 : P4 « icônes illustrées » par défaut ; réglage VISIBLE, mêmes droits que « Menus de l'accueil ») ;
 //  - Serveur : mode local / distant, configuration du serveur ;
 //  - Accueil : personnaliser (ordre et menus masqués, communs aux deux interfaces) ;
+//  - Notifications (3.22.0) : point de caisse à heures fixes ;
 //  - Compte : utilisateur, officine, licence, déconnexion.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -28,6 +29,7 @@ import 'presentation.dart';
 import '../version_app.dart';
 import '../widgets/taille_ecran_reglage.dart';
 import '../plateforme/capacites.dart';
+import '../point_caisse/reglages_point_caisse_screen.dart';
 
 /// Page des Réglages (bouton engrenage en haut à droite de l'accueil).
 class ReglagesScreen extends StatelessWidget {
@@ -137,6 +139,13 @@ class OngletReglages extends StatelessWidget {
                     builder: (_) => PersonalizeHomeScreen(allItems: [for (final m in menusAutorises()) m.pourPersonnalisation]))),
               ),
             ],
+          ),
+          // 3.22.0 : point de caisse à heures fixes (notification du téléphone).
+          const CarteSection(
+            titre: 'Notifications',
+            icone: Icons.notifications_outlined,
+            padding: EdgeInsets.fromLTRB(0, 14, 0, 8),
+            enfants: [EntreePointCaisse()],
           ),
           CarteSection(
             titre: 'Compte',

@@ -3,7 +3,7 @@ description: Application de gestion Prestige.
 
 publish_to: 'none'
 
-version: 3.21.0+66
+version: 3.22.0+67
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -41,6 +41,15 @@ dependencies:
   # --- Sécurité : mot de passe mémorisé, cookie de session et code administrateur hors des préférences en clair ---
   flutter_secure_storage: ^9.2.4
   package_info_plus: 9.0.1
+
+  # --- 3.22.0 : point de caisse à heures fixes (lib/point_caisse/, lib/notifications/) ---
+  # Android : réveil de l'application à heure fixe, code Dart en arrière-plan. 4.0.8 ÉPINGLÉ : même code que la 5.x,
+  # mais sans androidx.core 1.16 ni l'AGP 8.12 que demande la 5.x (projet : AGP 8.7.3, Gradle 8.12). Rien sur iOS.
+  android_alarm_manager_plus: 4.0.8
+  # Greffon LOCAL (packages/notifications_prestige, Java + Swift, aucune dépendance) : notification avec version de
+  # l'écran verrouillé, ouverture au toucher, notification quotidienne planifiée sur iOS.
+  notifications_prestige:
+    path: packages/notifications_prestige
 
 dev_dependencies:
   flutter_test:

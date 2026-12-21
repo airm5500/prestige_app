@@ -1,0 +1,24 @@
+# Greffon LOCAL de Prestige Pharmacien (3.22.0) : notifications du téléphone, sans dépendance externe.
+# Aucun code Dart ici : l'application lui parle par le canal « prestige/notifications »
+# (lib/notifications/notifications_telephone.dart). Voir README.md.
+name: notifications_prestige
+description: Notifications locales de Prestige Pharmacien (canal, version écran verrouillé, toucher, planification iOS).
+version: 1.0.0
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+  flutter: '>=3.22.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.dici.notifications_prestige
+        pluginClass: NotificationsPrestigePlugin
+      ios:
+        pluginClass: NotificationsPrestigePlugin

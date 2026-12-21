@@ -21,6 +21,8 @@ import 'package:prestige_app/providers/licence_provider.dart';
 import 'package:prestige_app/screens/licence_registration_screen.dart';
 import 'interface_version.dart';
 import 'messagerie/veille_messagerie.dart';
+import 'notifications/ouverture_notifications.dart';
+import 'point_caisse/point_caisse.dart';
 import 'nouvelle_interface/charte.dart';
 import 'nouvelle_interface/icones_illustrees.dart';
 import 'ui/taille_ecran.dart';
@@ -197,6 +199,10 @@ class _AppLifecycleObserverState extends State<AppLifecycleObserver> with Widget
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _auth = Provider.of<AuthProvider>(context, listen: false)..addListener(_surChangementConnexion);
+    // 3.22.0 : notification touchée (lancement ou application ouverte) → destination ouverte après connexion ; point de
+    // caisse replanifié (seulement s'il a été réglé sur ce téléphone ; une fois par lancement).
+    OuvertureNotifications.initialiser();
+    PointCaisse.auLancement();
     _etaitConnecte = _auth!.isLoggedIn;
     _eventSubscription = Provider.of<AuthProvider>(context, listen: false).events.listen((message) {
       if (mounted) {
@@ -332,7 +338,9 @@ class AuthWrapper extends StatelessWidget {
                 }
                 if (auth.isLoggedIn) {
                   // 3.21.0 : veille de la messagerie (profil, interrogation au premier plan, bandeaux) pendant la session.
-                  return VeilleMessagerie(child: InterfaceVersion.home(nouvelle: InterfaceVersion.nouvelle(context)));
+                  // 3.22.0 : destination d'une notification touchée (récap de caisse) ouverte par-dessus l'accueil.
+                  return OuvreurNotifications(
+                      child: VeilleMessagerie(child: InterfaceVersion.home(nouvelle: InterfaceVersion.nouvelle(context))));
                 } else {
                   return const LoginScreen();
                 }

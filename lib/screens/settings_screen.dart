@@ -16,6 +16,7 @@ import '../nouvelle_interface/charte.dart';
 import '../nouvelle_interface/composants.dart';
 import '../version_app.dart';
 import '../plateforme/capacites.dart';
+import '../point_caisse/reglages_point_caisse_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -219,6 +220,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   label: const Text('Changer le code administrateur'),
                   onPressed: () => PinCodeDialog.changePin(context),
                 ),
+                // 3.22.0 : point de caisse à heures fixes (pas au premier lancement).
+                if (canPop) const EntreePointCaisse(),
                 // Retour à la nouvelle interface (choix mémorisé sur le téléphone).
                 const InterfaceVersionTile(),
                 // Taille de l'écran (code administrateur, appliquée au prochain lancement ; docs/TAILLE_ECRAN.md).

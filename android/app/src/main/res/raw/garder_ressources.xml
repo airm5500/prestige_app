@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3.22.0 — L'icône des notifications est cherchée par son nom (greffon notifications_prestige) : la réduction des
+     ressources de la version release ne doit pas la retirer. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_prestige" />

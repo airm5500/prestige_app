@@ -5,6 +5,17 @@
          d'Android 13, l'application n'en a pas besoin et ne le demande pas (3.13.0, Google Play). -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+    <!-- 3.22.0 — Point de caisse à heures fixes (lib/point_caisse/, docs/NOTE_VERSION_3.22.0.md) :
+         - POST_NOTIFICATIONS : afficher la notification (Android 13+, demandée à l'activation) ;
+         - SCHEDULE_EXACT_ALARM : réveil à l'heure pile, seulement si l'utilisateur l'accorde (« Alarmes et rappels »,
+           Android 12+) ; sinon réveil inexact. USE_EXACT_ALARM n'est PAS déclarée (refusée par Google Play hors
+           applications réveil / agenda) ;
+         - RECEIVE_BOOT_COMPLETED : reprogrammer les réveils après un redémarrage du téléphone ;
+         - WAKE_LOCK : garder le téléphone éveillé le temps de lire les chiffres (borné à 30 s). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application
         android:label="Prestige Pharmacien"
         android:icon="@mipmap/launcher_icon"
@@ -33,6 +44,31 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- 3.22.0 — Réveils en arrière-plan (android_alarm_manager_plus) : service, réception de l'alarme, reprise
+             après redémarrage (activée par le greffon seulement quand un réveil est programmé). -->
+        <service
+            android:name="dev.fluttercommunity.plus.androidalarmmanager.AlarmService"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false"/>
+        <receiver
+            android:name="dev.fluttercommunity.plus.androidalarmmanager.AlarmBroadcastReceiver"
+            android:exported="false"/>
+        <receiver
+            android:name="dev.fluttercommunity.plus.androidalarmmanager.RebootBroadcastReceiver"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+            </intent-filter>
+        </receiver>
+        <!-- 3.22.0 — Reprise des réveils après une mise à jour de l'application. -->
+        <receiver
+            android:name=".ReplanificationApresMiseAJour"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
 
     </application>
     <queries>
